@@ -1,0 +1,119 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "admins": {
+      ".read": false,
+      ".write": false,
+      "$adminUid": {
+        ".read": "auth != null && auth.token.email_verified == true && (auth.uid == $adminUid || root.child('admins').child(auth.uid).exists() || auth.token.email == 'hotavyabhatt444@gmail.com')",
+        ".write": false
+      }
+    },
+
+    "movies": {
+      ".read": true,
+      ".indexOn": ["accessType", "genre", "language", "featured", "createdAt"],
+      "$movieId": {
+        ".write": "auth != null && auth.token.email_verified == true && (root.child('admins').child(auth.uid).exists() || auth.token.email == 'hotavyabhatt444@gmail.com')",
+        ".validate": "!newData.exists() || (newData.hasChildren(['title', 'description', 'releaseYear', 'duration', 'durationSec', 'language', 'genre', 'accessType', 'featured', 'ownerId', 'createdAt', 'updatedAt']) && newData.child('title').isString() && newData.child('title').val().length >= 1 && newData.child('title').val().length <= 160 && newData.child('description').isString() && newData.child('description').val().length >= 1 && newData.child('description').val().length <= 2000 && newData.child('releaseYear').isNumber() && newData.child('releaseYear').val() >= 1950 && newData.child('releaseYear').val() <= 2035 && newData.child('duration').isString() && newData.child('duration').val().length >= 1 && newData.child('duration').val().length <= 40 && newData.child('durationSec').isNumber() && newData.child('durationSec').val() >= 60 && newData.child('durationSec').val() <= 86400 && (newData.child('language').val() == 'Hindi' || newData.child('language').val() == 'English' || newData.child('language').val() == 'Regional') && (newData.child('genre').val() == 'Action' || newData.child('genre').val() == 'Drama' || newData.child('genre').val() == 'Comedy' || newData.child('genre').val() == 'Thriller' || newData.child('genre').val() == 'Kids') && (newData.child('accessType').val() == 'Free' || newData.child('accessType').val() == 'Premium') && newData.child('featured').isBoolean() && newData.child('ownerId').isString() && (!data.exists() ? newData.child('ownerId').val() == auth.uid : newData.child('ownerId').val() == data.child('ownerId').val()) && newData.child('createdAt').isNumber() && newData.child('updatedAt').isNumber())"
+      }
+    },
+
+    "coupons": {
+      ".read": "auth != null && auth.token.email_verified == true && (root.child('admins').child(auth.uid).exists() || auth.token.email == 'hotavyabhatt444@gmail.com')",
+      ".indexOn": ["active", "code"],
+      "$couponId": {
+        ".read": "auth != null && auth.token.email_verified == true && (root.child('admins').child(auth.uid).exists() || auth.token.email == 'hotavyabhatt444@gmail.com' || data.child('active').val() == true)",
+        ".write": "auth != null && auth.token.email_verified == true && (root.child('admins').child(auth.uid).exists() || auth.token.email == 'hotavyabhatt444@gmail.com')",
+        ".validate": "!newData.exists() || (newData.hasChildren(['code', 'type', 'value', 'maxUses', 'used', 'expiry', 'plan', 'active', 'ownerId', 'createdAt', 'updatedAt']) && newData.child('code').isString() && newData.child('code').val().length >= 3 && newData.child('code').val().length <= 32 && (newData.child('type').val() == 'percent' || newData.child('type').val() == 'flat') && newData.child('value').isNumber() && newData.child('value').val() >= 1 && newData.child('value').val() <= 10000 && newData.child('maxUses').isNumber() && newData.child('maxUses').val() >= 1 && newData.child('maxUses').val() <= 1000000 && newData.child('used').isNumber() && newData.child('used').val() >= 0 && newData.child('used').val() <= newData.child('maxUses').val() && newData.child('expiry').isString() && newData.child('expiry').val().length >= 8 && newData.child('expiry').val().length <= 20 && (newData.child('plan').val() == 'All' || newData.child('plan').val() == 'Indie' || newData.child('plan').val() == 'Cinema') && newData.child('active').isBoolean() && newData.child('ownerId').isString() && newData.child('createdAt').isNumber() && newData.child('updatedAt').isNumber())"
+      }
+    },
+
+    "notifications": {
+      ".read": "auth != null && auth.token.email_verified == true && (root.child('admins').child(auth.uid).exists() || auth.token.email == 'hotavyabhatt444@gmail.com')",
+      ".indexOn": ["published", "createdAt"],
+      "$notifId": {
+        ".read": "data.child('published').val() == true || (auth != null && auth.token.email_verified == true && (root.child('admins').child(auth.uid).exists() || auth.token.email == 'hotavyabhatt444@gmail.com'))",
+        ".write": "auth != null && auth.token.email_verified == true && (root.child('admins').child(auth.uid).exists() || auth.token.email == 'hotavyabhatt444@gmail.com')",
+        ".validate": "!newData.exists() || (newData.hasChildren(['title', 'body', 'category', 'audience', 'published', 'ownerId', 'createdAt']) && newData.child('title').isString() && newData.child('title').val().length >= 1 && newData.child('title').val().length <= 140 && newData.child('body').isString() && newData.child('body').val().length >= 1 && newData.child('body').val().length <= 500 && (newData.child('category').val() == 'New Release' || newData.child('category').val() == 'Offer' || newData.child('category').val() == 'Announcement' || newData.child('category').val() == 'Account') && newData.child('audience').isString() && (!newData.child('targetMovieId').exists() || (newData.child('targetMovieId').isString() && newData.child('targetMovieId').val().length <= 128)) && newData.child('published').isBoolean() && newData.child('ownerId').isString() && newData.child('createdAt').isNumber())"
+      }
+    },
+
+    "users": {
+      ".read": "auth != null && auth.token.email_verified == true && (root.child('admins').child(auth.uid).exists() || auth.token.email == 'hotavyabhatt444@gmail.com')",
+      "$uid": {
+        ".read": "auth != null && auth.token.email_verified == true && (auth.uid == $uid || root.child('admins').child(auth.uid).exists() || auth.token.email == 'hotavyabhatt444@gmail.com')",
+        ".write": "auth != null && auth.token.email_verified == true && (root.child('admins').child(auth.uid).exists() || auth.token.email == 'hotavyabhatt444@gmail.com')",
+
+        "userId": {
+          ".write": "auth != null && auth.token.email_verified == true && auth.uid == $uid && !data.exists()",
+          ".validate": "newData.val() == $uid"
+        },
+        "displayName": {
+          ".write": "auth != null && auth.token.email_verified == true && auth.uid == $uid",
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 100"
+        },
+        "createdAt": {
+          ".write": "auth != null && auth.token.email_verified == true && auth.uid == $uid && !data.exists()",
+          ".validate": "newData.isNumber()"
+        },
+        "updatedAt": {
+          ".write": "auth != null && auth.token.email_verified == true && auth.uid == $uid",
+          ".validate": "newData.isNumber()"
+        },
+        "banned": {
+          ".write": "auth != null && auth.token.email_verified == true && (root.child('admins').child(auth.uid).exists() || auth.token.email == 'hotavyabhatt444@gmail.com')",
+          ".validate": "newData.isBoolean()"
+        },
+        "bannedReason": {
+          ".write": "auth != null && auth.token.email_verified == true && (root.child('admins').child(auth.uid).exists() || auth.token.email == 'hotavyabhatt444@gmail.com')",
+          ".validate": "newData.isString() && newData.val().length <= 240"
+        },
+        "subscription": {
+          ".write": "auth != null && auth.token.email_verified == true && auth.uid == $uid && ((!data.exists() && newData.child('status').val() == 'inactive' && newData.child('planId').val() == 'free' && newData.child('validUntil').val() == 0 && newData.child('trialUsed').val() == false) || (data.child('status').val() == 'inactive' && data.child('trialUsed').val() != true && newData.child('status').val() == 'trial' && newData.child('trialUsed').val() == true && newData.child('validUntil').val() <= now + 1814400000) || (newData.child('status').val() == 'expired' && newData.child('validUntil').val() < now && (!data.child('trialUsed').exists() || newData.child('trialUsed').val() == data.child('trialUsed').val())))",
+          ".validate": "newData.hasChildren(['status', 'planId', 'billing', 'validUntil']) && (newData.child('status').val() == 'inactive' || newData.child('status').val() == 'trial' || newData.child('status').val() == 'active' || newData.child('status').val() == 'expired') && (newData.child('planId').val() == 'free' || newData.child('planId').val() == 'indie' || newData.child('planId').val() == 'cinema') && (newData.child('billing').val() == 'monthly' || newData.child('billing').val() == 'annual') && newData.child('validUntil').isNumber() && newData.child('validUntil').val() >= 0 && (!newData.child('trialUsed').exists() || newData.child('trialUsed').isBoolean())"
+        },
+        "watchlist": {
+          ".read": "auth != null && auth.token.email_verified == true && (auth.uid == $uid || root.child('admins').child(auth.uid).exists() || auth.token.email == 'hotavyabhatt444@gmail.com')",
+          "$movieId": {
+            ".write": "auth != null && auth.token.email_verified == true && auth.uid == $uid",
+            ".validate": "!newData.exists() || (newData.hasChildren(['movieId', 'createdAt']) && newData.child('movieId').val() == $movieId && root.child('movies').child($movieId).exists() && newData.child('createdAt').isNumber())"
+          }
+        },
+        "watchHistory": {
+          ".read": "auth != null && auth.token.email_verified == true && (auth.uid == $uid || root.child('admins').child(auth.uid).exists() || auth.token.email == 'hotavyabhatt444@gmail.com')",
+          "$movieId": {
+            ".write": "auth != null && auth.token.email_verified == true && auth.uid == $uid",
+            ".validate": "!newData.exists() || (newData.hasChildren(['userId', 'movieId', 'movieTitle', 'watchSeconds', 'lastPositionSec', 'durationSec', 'progressPct', 'skips', 'plays', 'updatedAt']) && newData.child('userId').val() == $uid && newData.child('movieId').val() == $movieId && newData.child('movieTitle').isString() && newData.child('watchSeconds').isNumber() && newData.child('watchSeconds').val() >= 0 && newData.child('skips').isNumber() && newData.child('skips').val() >= 0 && newData.child('plays').isNumber() && newData.child('plays').val() >= 0 && newData.child('updatedAt').isNumber())"
+          }
+        }
+      }
+    },
+
+    "analytics": {
+      "searches": {
+        ".read": "auth != null && auth.token.email_verified == true && (root.child('admins').child(auth.uid).exists() || auth.token.email == 'hotavyabhatt444@gmail.com')",
+        "$uid": {
+          ".read": "auth != null && auth.token.email_verified == true && (auth.uid == $uid || root.child('admins').child(auth.uid).exists() || auth.token.email == 'hotavyabhatt444@gmail.com')",
+          ".indexOn": ["createdAt"],
+          "$searchId": {
+            ".write": "auth != null && auth.token.email_verified == true && ((auth.uid == $uid && (!data.exists() || !newData.exists())) || root.child('admins').child(auth.uid).exists() || auth.token.email == 'hotavyabhatt444@gmail.com')",
+            ".validate": "!newData.exists() || (newData.hasChildren(['userId', 'query', 'resultCount', 'createdAt']) && newData.child('userId').val() == $uid && newData.child('query').isString() && newData.child('query').val().length >= 2 && newData.child('query').val().length <= 120 && newData.child('resultCount').isNumber() && newData.child('resultCount').val() >= 0 && newData.child('resultCount').val() <= 10000 && newData.child('createdAt').isNumber())"
+          }
+        }
+      },
+      "telemetry": {
+        "users": {
+          ".read": "auth != null && auth.token.email_verified == true && (root.child('admins').child(auth.uid).exists() || auth.token.email == 'hotavyabhatt444@gmail.com')",
+          "$uid": {
+            ".read": "auth != null && auth.token.email_verified == true && (auth.uid == $uid || root.child('admins').child(auth.uid).exists() || auth.token.email == 'hotavyabhatt444@gmail.com')",
+            ".write": "auth != null && auth.token.email_verified == true && auth.uid == $uid",
+            ".validate": "!newData.exists() || (newData.hasChildren(['userId', 'visits', 'impressions', 'clicks', 'sessions', 'totalWatchSec', 'skips', 'updatedAt']) && newData.child('userId').val() == $uid && newData.child('visits').isNumber() && newData.child('visits').val() >= 0 && newData.child('impressions').isNumber() && newData.child('impressions').val() >= 0 && newData.child('clicks').isNumber() && newData.child('clicks').val() >= 0 && newData.child('sessions').isNumber() && newData.child('sessions').val() >= 0 && newData.child('totalWatchSec').isNumber() && newData.child('totalWatchSec').val() >= 0 && newData.child('skips').isNumber() && newData.child('skips').val() >= 0 && newData.child('updatedAt').isNumber())"
+          }
+        }
+      }
+    }
+  }
+}

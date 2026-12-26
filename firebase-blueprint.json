@@ -1,0 +1,229 @@
+{
+  "entities": {
+    "Movie": {
+      "title": "Movie",
+      "description": "Catalog movie record stored in Firestore and streamed in ReelBase.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "releaseYear": { "type": "number" },
+        "duration": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "durationSec": { "type": "number" },
+        "language": { "type": "string", "enum": ["Hindi", "English", "Regional"] },
+        "genre": { "type": "string", "enum": ["Action", "Drama", "Comedy", "Thriller", "Kids"] },
+        "posterUrl": { "type": "string", "maxLength": 2048 },
+        "gallery": { "type": "array", "description": "Up to 8 gallery still image URLs." },
+        "videoUrl": { "type": "string", "maxLength": 2048 },
+        "accessType": { "type": "string", "enum": ["Free", "Premium"] },
+        "featured": { "type": "boolean" },
+        "artKey": { "type": "string", "maxLength": 32 },
+        "palette": { "type": "array", "description": "Optional 2-color hex fallback palette." },
+        "ownerId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "description",
+        "releaseYear",
+        "duration",
+        "durationSec",
+        "language",
+        "genre",
+        "accessType",
+        "featured",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and subscription entitlement.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "subscriptionStatus": { "type": "string", "enum": ["inactive", "trial", "active", "expired"] },
+        "planId": { "type": "string", "enum": ["free", "indie", "cinema"] },
+        "billing": { "type": "string", "enum": ["monthly", "annual"] },
+        "validUntil": { "type": "number" },
+        "trialUsed": { "type": "boolean" },
+        "lastOrderId": { "type": "string", "maxLength": 128 },
+        "banned": { "type": "boolean" },
+        "bannedReason": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "subscriptionStatus",
+        "planId",
+        "billing",
+        "validUntil",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WatchlistItem": {
+      "title": "WatchlistItem",
+      "description": "Reference to a bookmarked movie saved inside a user's watchlist subcollection.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "movieId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "movieId", "createdAt"]
+    },
+    "SearchQuery": {
+      "title": "SearchQuery",
+      "description": "Debounced user search query logged for analytics.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "query": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "resultCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "query", "resultCount", "createdAt"]
+    },
+    "WatchHistoryItem": {
+      "title": "WatchHistoryItem",
+      "description": "Compact per-movie watch telemetry and resume progress under a user profile.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "movieId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "movieTitle": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "watchSeconds": { "type": "number" },
+        "lastPositionSec": { "type": "number" },
+        "durationSec": { "type": "number" },
+        "progressPct": { "type": "number" },
+        "skips": { "type": "number" },
+        "plays": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "movieId",
+        "movieTitle",
+        "watchSeconds",
+        "lastPositionSec",
+        "durationSec",
+        "progressPct",
+        "skips",
+        "plays",
+        "updatedAt"
+      ]
+    },
+    "TelemetrySummary": {
+      "title": "TelemetrySummary",
+      "description": "Batched per-user analytics counters (visits, impressions, clicks, watch time, skips) to avoid event-write bloat.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "visits": { "type": "number" },
+        "impressions": { "type": "number" },
+        "clicks": { "type": "number" },
+        "sessions": { "type": "number" },
+        "totalWatchSec": { "type": "number" },
+        "skips": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "visits",
+        "impressions",
+        "clicks",
+        "sessions",
+        "totalWatchSec",
+        "skips",
+        "updatedAt"
+      ]
+    },
+    "Coupon": {
+      "title": "Coupon",
+      "description": "Promo discount coupon created by admins.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "pattern": "^[A-Z0-9_\\-]+$", "minLength": 3, "maxLength": 32 },
+        "type": { "type": "string", "enum": ["percent", "flat"] },
+        "value": { "type": "number" },
+        "maxUses": { "type": "number" },
+        "used": { "type": "number" },
+        "expiry": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "plan": { "type": "string", "enum": ["All", "Indie", "Cinema"] },
+        "active": { "type": "boolean" },
+        "ownerId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "code",
+        "type",
+        "value",
+        "maxUses",
+        "used",
+        "expiry",
+        "plan",
+        "active",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Broadcast announcement shown inside the viewer notification feed.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "category": { "type": "string", "enum": ["New Release", "Offer", "Announcement", "Account"] },
+        "audience": { "type": "string", "maxLength": 64 },
+        "targetMovieId": { "type": "string", "maxLength": 128 },
+        "published": { "type": "boolean" },
+        "ownerId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "category", "audience", "published", "ownerId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/movies/{movieId}": {
+      "schema": { "$ref": "#/entities/Movie" },
+      "description": "Publicly readable catalog of Free and Premium movies managed by admins."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profile and subscription entitlement."
+    },
+    "/users/{userId}/watchlist/{movieId}": {
+      "schema": { "$ref": "#/entities/WatchlistItem" },
+      "description": "Saved watchlist references scoped to the owning user."
+    },
+    "/users/{userId}/watchHistory/{movieId}": {
+      "schema": { "$ref": "#/entities/WatchHistoryItem" },
+      "description": "Compact per-movie watch history and skip stats updated in throttled batches."
+    },
+    "/analytics/searches/queries/{searchId}": {
+      "schema": { "$ref": "#/entities/SearchQuery" },
+      "description": "Debounced search analytics entries created by authenticated users."
+    },
+    "/analytics/telemetry/users/{userId}": {
+      "schema": { "$ref": "#/entities/TelemetrySummary" },
+      "description": "Per-user aggregated telemetry counters flushed every 30s, on pause/seek, or on player close."
+    },
+    "/coupons/{couponId}": {
+      "schema": { "$ref": "#/entities/Coupon" },
+      "description": "Promotional discount codes managed by admins; active coupons readable by signed-in users."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Broadcast notifications pushed from admin to viewer bell menus."
+    }
+  }
+}

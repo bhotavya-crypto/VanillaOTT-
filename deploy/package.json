@@ -1,0 +1,13 @@
+{
+  "name": "reelbase-ott",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.2.0",
+    "razorpay": "^2.9.6"
+  }
+}

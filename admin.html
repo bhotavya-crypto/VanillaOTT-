@@ -1,0 +1,1639 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>ReelBase Admin — Studio Operations</title>
+    <meta
+      name="description"
+      content="Manage ReelBase movie catalog, live edits, coupons, search analytics, and broadcasts backed by Firebase Firestore."
+    />
+    <meta name="theme-color" content="#0b0c0f" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg-canvas: #0b0c0f;
+        --bg-sidebar: #101218;
+        --bg-surface: #13151b;
+        --bg-surface-hover: #1a1d25;
+        --border-subtle: rgba(255, 255, 255, 0.08);
+        --border-strong: rgba(255, 255, 255, 0.16);
+        --text-primary: #f4f5f7;
+        --text-secondary: #a1a7b3;
+        --text-muted: #6e7585;
+        --accent: #d1343e;
+        --accent-hover: #e0414b;
+        --accent-soft: rgba(209, 52, 62, 0.14);
+        --green: #22c55e;
+        --amber: #f59e0b;
+        --red: #ef4444;
+        --radius-sm: 6px;
+        --radius-md: 10px;
+        --radius-lg: 12px;
+        --sidebar-w: 252px;
+        --topbar-h: 60px;
+        --font-display: 'Outfit', system-ui, -apple-system, sans-serif;
+        --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+        --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+        --ease: cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+      html { background: var(--bg-canvas); color: var(--text-primary); font-family: var(--font-body); font-size: 15px; -webkit-font-smoothing: antialiased; overflow-x: clip; }
+      body { min-height: 100dvh; background: var(--bg-canvas); color: var(--text-primary); line-height: 1.5; overflow-x: clip; }
+      a { color: inherit; text-decoration: none; }
+      button, input, select, textarea { font: inherit; color: inherit; }
+      button { background: none; border: none; cursor: pointer; }
+      button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+      .tabular { font-variant-numeric: tabular-nums; }
+      .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+      /* AUTH GATE */
+      .auth-gate { min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--bg-canvas); }
+      .auth-gate[hidden] { display: none; }
+      .auth-card { width: 100%; max-width: 420px; background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); padding: 32px; text-align: center; }
+      .auth-title { font-family: var(--font-display); font-size: 1.5rem; font-weight: 700; margin-bottom: 8px; }
+      .auth-title span { color: var(--accent); }
+      .auth-desc { font-size: 0.875rem; color: var(--text-secondary); margin-bottom: 24px; }
+
+      /* SHELL */
+      .admin-shell { display: flex; min-height: 100dvh; }
+      .admin-shell[hidden] { display: none; }
+      .sidebar-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.65); backdrop-filter: blur(4px); z-index: 45; display: none; }
+      .sidebar-overlay.open { display: block; }
+      @media (min-width: 1024px) { .sidebar-overlay { display: none !important; } }
+
+      .sidebar { position: fixed; top: 0; left: 0; bottom: 0; width: var(--sidebar-w); background: var(--bg-sidebar); border-right: 1px solid var(--border-subtle); display: flex; flex-direction: column; z-index: 50; transform: translateX(-100%); transition: transform 220ms var(--ease); }
+      .sidebar.open { transform: translateX(0); }
+      @media (min-width: 1024px) { .sidebar { transform: translateX(0); } }
+
+      .sidebar-brand { height: var(--topbar-h); padding: 0 20px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border-subtle); }
+      .brand-wordmark { font-family: var(--font-display); font-size: 1.2rem; font-weight: 700; letter-spacing: -0.025em; white-space: nowrap; }
+      .brand-wordmark span { color: var(--accent); }
+      .sidebar-close { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); color: var(--text-secondary); }
+      @media (min-width: 1024px) { .sidebar-close { display: none; } }
+
+      .sidebar-nav { flex: 1; padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
+      .side-link { width: 100%; height: 42px; padding: 0 12px; border-radius: var(--radius-sm); display: flex; align-items: center; gap: 11px; font-size: 0.875rem; font-weight: 500; color: var(--text-secondary); white-space: nowrap; text-align: left; transition: background-color 150ms var(--ease), color 150ms var(--ease); }
+      .side-link:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
+      .side-link.active { background: var(--accent-soft); color: var(--text-primary); font-weight: 600; }
+      .side-link.active svg { color: #f87171; }
+      .sidebar-footer { padding: 14px 12px; border-top: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 6px; }
+
+      .main-area { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+      @media (min-width: 1024px) { .main-area { margin-left: var(--sidebar-w); } }
+
+      .topbar { position: sticky; top: 0; height: var(--topbar-h); padding: 0 16px; background: rgba(11,12,15,0.92); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: space-between; gap: 12px; z-index: 30; }
+      @media (min-width: 768px) { .topbar { padding: 0 28px; } }
+      .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+      .menu-toggle { width: 40px; height: 40px; margin-left: -6px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); color: var(--text-primary); }
+      @media (min-width: 1024px) { .menu-toggle { display: none; } }
+      .breadcrumb { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .breadcrumb-root { color: var(--text-secondary); }
+      .breadcrumb-sep { color: var(--text-muted); }
+      .breadcrumb-current { font-weight: 600; }
+      .topbar-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+      .btn-primary, .btn-secondary, .btn-danger-ghost { height: 38px; padding: 0 16px; border-radius: var(--radius-sm); font-size: 0.8125rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; flex-shrink: 0; transition: background-color 160ms var(--ease); }
+      .btn-primary { background: var(--accent); color: #fff; }
+      .btn-primary:hover { background: var(--accent-hover); }
+      .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+      .btn-secondary { background: var(--bg-surface); border: 1px solid var(--border-strong); color: var(--text-primary); }
+      .btn-secondary:hover { background: var(--bg-surface-hover); }
+      .btn-sm { height: 32px; padding: 0 10px; font-size: 0.75rem; }
+      .btn-danger-ghost { height: 32px; padding: 0 10px; font-size: 0.75rem; color: #f87171; }
+      .btn-danger-ghost:hover { background: rgba(239,68,68,0.12); }
+
+      .content { width: 100%; max-width: 1280px; margin: 0 auto; padding: 20px 16px 56px; }
+      @media (min-width: 768px) { .content { padding: 28px 28px 64px; } }
+      .tab-panel[hidden] { display: none; }
+      .page-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px; margin-bottom: 24px; }
+      .page-title { font-family: var(--font-display); font-size: clamp(1.375rem, 2.6vw, 1.75rem); font-weight: 700; letter-spacing: -0.02em; }
+      .page-sub { font-size: 0.875rem; color: var(--text-secondary); margin-top: 2px; }
+
+      .kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; margin-bottom: 24px; }
+      @media (min-width: 760px) { .kpi-grid { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; } }
+      .kpi-card { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 16px 18px; }
+      .kpi-label { font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 6px; }
+      .kpi-value { font-family: var(--font-display); font-size: clamp(1.25rem, 2.4vw, 1.625rem); font-weight: 700; font-variant-numeric: tabular-nums; }
+      .kpi-delta { font-size: 0.75rem; margin-top: 4px; color: var(--green); }
+      .kpi-delta.muted { color: var(--text-secondary); }
+      .kpi-delta.warn { color: var(--amber); }
+
+      .panel { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 20px; }
+      .panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+      .panel-title { font-family: var(--font-display); font-size: 1.0625rem; font-weight: 600; }
+      .panel-sub { font-size: 0.8125rem; color: var(--text-secondary); }
+
+      .analytics-split { display: grid; grid-template-columns: 1fr; gap: 16px; margin-bottom: 24px; }
+      @media (min-width: 1024px) { .analytics-split { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); } }
+      .bar-list { display: flex; flex-direction: column; gap: 14px; }
+      .bar-row-meta { display: flex; justify-content: space-between; font-size: 0.8125rem; margin-bottom: 6px; }
+      .bar-track { width: 100%; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.08); overflow: hidden; }
+      .bar-fill { height: 100%; border-radius: 3px; }
+
+      .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 16px; }
+      .input, .select, .textarea { width: 100%; height: 40px; padding: 0 12px; border-radius: var(--radius-sm); background: var(--bg-canvas); border: 1px solid var(--border-strong); color: var(--text-primary); font-size: 0.875rem; }
+      .input:focus, .select:focus, .textarea:focus { border-color: var(--text-primary); outline: none; }
+      .textarea { height: auto; min-height: 86px; padding: 10px 12px; resize: vertical; }
+      .select option { background: #13151b; color: #f4f5f7; }
+      .toolbar .input { max-width: 240px; }
+      .toolbar .select { width: auto; min-width: 126px; }
+
+      .two-col-layout { display: grid; grid-template-columns: 1fr; gap: 20px; margin-bottom: 24px; }
+      @media (min-width: 980px) { .two-col-layout { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); align-items: start; } }
+      .form-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+      @media (min-width: 600px) { .form-grid.cols-2 { grid-template-columns: repeat(2, 1fr); } .form-grid.cols-3 { grid-template-columns: repeat(3, 1fr); } }
+      .field { display: flex; flex-direction: column; gap: 6px; }
+      .field label { font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); }
+      .field-hint { font-size: 0.75rem; color: var(--text-muted); }
+      .checkbox-row { display: flex; align-items: center; gap: 10px; font-size: 0.875rem; cursor: pointer; user-select: none; }
+      .checkbox-row input { width: 16px; height: 16px; accent-color: var(--accent); }
+
+      .edit-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: var(--radius-sm); background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.35); font-size: 0.8125rem; color: #fcd34d; margin-bottom: 16px; }
+      .edit-banner[hidden] { display: none; }
+
+      .gallery-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; margin-top: 8px; }
+      .gallery-thumb { position: relative; aspect-ratio: 16 / 10; border-radius: 6px; overflow: hidden; border: 1px solid var(--border-strong); background: var(--bg-canvas); }
+      .gallery-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .gallery-thumb button { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 4px; background: rgba(11,12,15,0.82); color: #fff; font-size: 12px; line-height: 20px; text-align: center; }
+
+      .preview-sticky { position: sticky; top: calc(var(--topbar-h) + 20px); }
+      .poster-preview { width: 100%; max-width: 260px; aspect-ratio: 3 / 4; margin: 0 auto 14px; border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--border-strong); background: linear-gradient(155deg, #1b2435 0%, #0d0f14 100%); display: flex; flex-direction: column; justify-content: flex-end; padding: 16px; position: relative; }
+      .poster-preview img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+      .poster-preview-scrim { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(8,9,12,0.92) 0%, rgba(8,9,12,0.14) 55%); }
+      .poster-preview-copy { position: relative; z-index: 2; }
+      .preview-access { font-size: 0.75rem; font-weight: 600; margin-bottom: 4px; }
+      .preview-access.free { color: var(--green); }
+      .preview-access.premium { color: var(--amber); }
+      .preview-meta-list { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 6px; font-size: 0.8125rem; color: var(--text-secondary); }
+      .preview-meta-list strong { color: var(--text-primary); }
+
+      .table-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+      table { width: 100%; border-collapse: collapse; min-width: 720px; }
+      th, td { padding: 11px 12px; border-bottom: 1px solid var(--border-subtle); text-align: left; font-size: 0.8125rem; vertical-align: middle; }
+      th { font-weight: 600; color: var(--text-secondary); white-space: nowrap; }
+      td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+      tbody tr:last-child td { border-bottom: none; }
+      tbody tr:hover td { background: rgba(255,255,255,0.025); }
+
+      .movie-cell { display: flex; align-items: center; gap: 10px; }
+      .row-thumb { width: 34px; height: 46px; border-radius: 4px; overflow: hidden; background: var(--bg-canvas); border: 1px solid var(--border-subtle); flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 0.65rem; color: var(--text-muted); }
+      .row-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+      .status-text { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; white-space: nowrap; }
+      .status-text.active, .status-text.free { color: var(--green); }
+      .status-text.trial, .status-text.paused, .status-text.premium { color: var(--amber); }
+      .status-text.expired, .status-text.inactive { color: var(--red); }
+
+      .push-preview { padding: 16px; border-radius: var(--radius-md); background: var(--bg-canvas); border: 1px solid var(--border-strong); }
+      .push-head { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 6px; }
+      .push-title { font-family: var(--font-display); font-size: 0.9375rem; font-weight: 600; margin-bottom: 4px; }
+      .push-body { font-size: 0.8125rem; color: var(--text-secondary); }
+
+      .preset-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+      .preset-btn { height: 30px; padding: 0 10px; border-radius: var(--radius-sm); background: var(--bg-canvas); border: 1px solid var(--border-strong); color: var(--text-secondary); font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums; transition: background-color 140ms var(--ease), color 140ms var(--ease), border-color 140ms var(--ease); }
+      .preset-btn:hover { color: var(--text-primary); border-color: var(--text-primary); }
+      .preset-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+      .price-preview-box { padding: 14px; border-radius: var(--radius-md); background: var(--bg-canvas); border: 1px solid var(--border-strong); margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+      .price-preview-row { display: flex; align-items: baseline; justify-content: space-between; font-size: 0.875rem; }
+      .price-strike { color: var(--text-muted); text-decoration: line-through; margin-right: 6px; font-weight: 400; }
+      .price-final { font-family: var(--font-display); font-size: 1.125rem; font-weight: 700; color: var(--green); }
+
+      .toast-region { position: fixed; right: 20px; bottom: 20px; z-index: 90; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+      .toast { padding: 10px 16px; border-radius: var(--radius-sm); background: var(--text-primary); color: var(--bg-canvas); font-size: 0.8125rem; font-weight: 600; box-shadow: 0 12px 28px rgba(0,0,0,0.45); }
+      .status-text.banned { color: #ff6b74; }
+      .banned-chip { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 4px; background: rgba(209,52,62,0.18); border: 1px solid rgba(209,52,62,0.4); color: #ff8c94; font-size: 0.6875rem; font-weight: 600; vertical-align: middle; }
+      .progress-mini { width: 88px; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.08); overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
+      .progress-mini > span { display: block; height: 100%; background: var(--accent); }
+      .modal-backdrop { position: fixed; inset: 0; z-index: 80; background: rgba(5,6,9,0.78); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; padding: 16px; }
+      .modal-backdrop[hidden] { display: none; }
+      .history-modal { width: 100%; max-width: 720px; max-height: 85vh; display: flex; flex-direction: column; background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: var(--radius-md); overflow: hidden; }
+      .history-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--border-subtle); }
+      .history-modal-body { padding: 16px 20px; overflow-y: auto; }
+      .hide-xs { display: none; }
+      @media (min-width: 560px) { .hide-xs { display: inline-flex; } }
+    </style>
+  </head>
+  <body>
+    <!-- AUTH GATE -->
+    <div class="auth-gate" id="authGate">
+      <div class="auth-card">
+        <h1 class="auth-title">Reel<span>Base</span> Admin</h1>
+        <p class="auth-desc" id="authGateMessage">
+          Sign in with your administrator Google account to manage movies, users, coupons, and live broadcasts.
+        </p>
+        <button type="button" class="btn-primary" style="width:100%;height:44px;margin-bottom:12px;" id="adminSignInBtn">
+          Sign in with Google
+        </button>
+        <button type="button" class="btn-secondary" style="width:100%;height:40px;display:none;margin-bottom:12px;" id="adminWrongAccountSignOut">
+          Switch Google Account
+        </button>
+        <a href="/" class="btn-secondary" style="width:100%;height:40px;">Back to Live Site</a>
+      </div>
+    </div>
+
+    <!-- DASHBOARD SHELL -->
+    <div class="admin-shell" id="adminShell" hidden>
+      <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+      <aside class="sidebar" id="sidebar" aria-label="Admin Navigation">
+        <div class="sidebar-brand">
+          <a href="/admin" class="brand-wordmark">Reel<span>Base</span> Admin</a>
+          <button type="button" class="sidebar-close" id="sidebarCloseBtn" aria-label="Close menu">×</button>
+        </div>
+
+        <nav class="sidebar-nav" role="tablist">
+          <button type="button" class="side-link active" role="tab" aria-selected="true" data-tab="overview">Overview Analytics</button>
+          <button type="button" class="side-link" role="tab" aria-selected="false" data-tab="upload">Upload Movie</button>
+          <button type="button" class="side-link" role="tab" aria-selected="false" data-tab="users">Manage Users</button>
+          <button type="button" class="side-link" role="tab" aria-selected="false" data-tab="coupons">Coupon Generator</button>
+          <button type="button" class="side-link" role="tab" aria-selected="false" data-tab="notifications">Notifications</button>
+        </nav>
+
+        <div class="sidebar-footer">
+          <div id="adminEmailLabel" style="font-size:0.75rem;color:var(--text-muted);padding:0 12px 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>
+          <button type="button" class="side-link" id="pingHealthBtn">Check API Health</button>
+          <a href="/" class="side-link">Open Live App</a>
+          <button type="button" class="side-link" id="adminSignOutBtn" style="color:#f87171;">Sign Out</button>
+        </div>
+      </aside>
+
+      <div class="main-area">
+        <header class="topbar">
+          <div class="topbar-left">
+            <button type="button" class="menu-toggle" id="menuToggleBtn" aria-label="Open menu">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+            </button>
+            <div class="breadcrumb">
+              <span class="breadcrumb-root">Admin</span>
+              <span class="breadcrumb-sep">/</span>
+              <span class="breadcrumb-current" id="breadcrumbCurrent">Overview Analytics</span>
+            </div>
+          </div>
+          <div class="topbar-right">
+            <a href="/" class="btn-secondary hide-xs">View Site</a>
+            <button type="button" class="btn-primary" id="topPrimaryBtn">+ Upload Movie</button>
+          </div>
+        </header>
+
+        <main class="content">
+          <!-- OVERVIEW -->
+          <section id="tab-overview" class="tab-panel">
+            <div class="page-header">
+              <div>
+                <h1 class="page-title">Overview Analytics</h1>
+                <p class="page-sub">Live counts across Firestore collections and viewer search logs.</p>
+              </div>
+              <button type="button" class="btn-secondary" id="seedCatalogBtn">Seed Sample Catalog</button>
+            </div>
+
+            <div class="kpi-grid" id="kpiGrid"></div>
+
+            <div class="analytics-split">
+              <div class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h2 class="panel-title">Top Searched Movies</h2>
+                    <p class="panel-sub">Aggregated demand ranked from viewer search queries</p>
+                  </div>
+                </div>
+                <div class="table-scroll">
+                  <table style="min-width:440px;">
+                    <thead>
+                      <tr><th>Query / Title</th><th class="num">Searches</th><th class="num">Avg Matches</th><th class="num">Last Seen</th></tr>
+                    </thead>
+                    <tbody id="topSearchesBody"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h2 class="panel-title">Catalog by Genre</h2>
+                    <p class="panel-sub">Real-time distribution from Firestore</p>
+                  </div>
+                </div>
+                <div class="bar-list" id="genreBars"></div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Live Search Queries</h2>
+                  <p class="panel-sub">Recent debounced 1.5s queries from <span class="mono">/analytics/searches/queries</span></p>
+                </div>
+              </div>
+              <div class="table-scroll">
+                <table style="min-width:480px;">
+                  <thead>
+                    <tr><th>Query</th><th>User UID</th><th class="num">Matches</th><th class="num">Time</th></tr>
+                  </thead>
+                  <tbody id="searchLogsBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- UPLOAD MOVIE -->
+          <section id="tab-upload" class="tab-panel" hidden>
+            <div class="page-header">
+              <div>
+                <h1 class="page-title">Upload &amp; Manage Movies</h1>
+                <p class="page-sub">Saved directly to Firestore <span class="mono">/movies/{movieId}</span> for real-time catalog updates.</p>
+              </div>
+            </div>
+
+            <div class="two-col-layout">
+              <form class="panel" id="uploadMovieForm">
+                <div class="edit-banner" id="editBanner" hidden>
+                  <span>Editing <strong id="editingMovieName">Movie</strong></span>
+                  <button type="button" class="btn-secondary btn-sm" id="cancelEditBtn">Cancel Edit</button>
+                </div>
+
+                <div class="panel-head" style="margin-bottom:14px;">
+                  <h2 class="panel-title" id="movieFormTitle">Add New Movie</h2>
+                </div>
+
+                <div class="form-grid cols-2">
+                  <div class="field">
+                    <label for="mTitle">Movie Title *</label>
+                    <input type="text" id="mTitle" class="input" maxlength="160" placeholder="e.g. Harbor Lights" required />
+                  </div>
+                  <div class="field">
+                    <label for="mLanguage">Language *</label>
+                    <select id="mLanguage" class="select">
+                      <option value="Hindi">Hindi</option>
+                      <option value="English" selected>English</option>
+                      <option value="Regional">Regional</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="field" style="margin-top:14px;">
+                  <label for="mDescription">Description *</label>
+                  <textarea id="mDescription" class="textarea" maxlength="2000" placeholder="Write a compelling description..." required></textarea>
+                </div>
+
+                <div class="form-grid cols-3" style="margin-top:14px;">
+                  <div class="field">
+                    <label for="mYear">Release Year *</label>
+                    <input type="number" id="mYear" class="input tabular" value="2026" min="1950" max="2035" required />
+                  </div>
+                  <div class="field">
+                    <label for="mDuration">Duration *</label>
+                    <input type="text" id="mDuration" class="input" value="1h 52m" maxlength="40" required />
+                  </div>
+                  <div class="field">
+                    <label for="mGenre">Genre / Category *</label>
+                    <select id="mGenre" class="select">
+                      <option value="Action">Action</option>
+                      <option value="Drama" selected>Drama</option>
+                      <option value="Comedy">Comedy</option>
+                      <option value="Thriller">Thriller</option>
+                      <option value="Kids">Kids</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="form-grid cols-2" style="margin-top:14px;">
+                  <div class="field">
+                    <label for="mAccess">Access Type *</label>
+                    <select id="mAccess" class="select">
+                      <option value="Free">Free</option>
+                      <option value="Premium" selected>Premium</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="mAccent">Fallback Artwork Accent</label>
+                    <select id="mAccent" class="select">
+                      <option value="#d1343e">Cinema Crimson</option>
+                      <option value="#d97706">Warm Amber</option>
+                      <option value="#529eb0">Coastal Slate</option>
+                      <option value="#49a078">Forest Sage</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="field" style="margin-top:14px;">
+                  <label for="mPosterUrl">Thumbnail / Poster Image URL</label>
+                  <input type="url" id="mPosterUrl" class="input" maxlength="2048" placeholder="https://... or /src/assets/images/..." />
+                  <span class="field-hint">Use HTTPS or app-relative URLs (Firestore stores metadata, not base64 blobs).</span>
+                </div>
+
+                <div class="field" style="margin-top:14px;">
+                  <label for="mGalleryUrls">Gallery Images (comma-separated URLs, max 8)</label>
+                  <textarea id="mGalleryUrls" class="textarea" style="min-height:66px;" placeholder="https://example.com/still-1.jpg, https://example.com/still-2.jpg"></textarea>
+                  <div class="gallery-thumbs" id="galleryThumbs"></div>
+                </div>
+
+                <div class="field" style="margin-top:14px;">
+                  <label for="mVideoUrl">Video Stream URL (MP4 / HLS .m3u8)</label>
+                  <input type="url" id="mVideoUrl" class="input mono" maxlength="2048" placeholder="https://cdn.example.com/movie.mp4" />
+                </div>
+
+                <label class="checkbox-row" style="margin-top:16px;">
+                  <input type="checkbox" id="mFeatured" />
+                  Feature this movie in the Hero Banner
+                </label>
+
+                <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:20px;">
+                  <button type="submit" class="btn-primary" id="submitMovieBtn">Publish Movie</button>
+                  <button type="button" class="btn-secondary" id="resetMovieFormBtn">Clear Form</button>
+                </div>
+              </form>
+
+              <div class="panel preview-sticky">
+                <div class="panel-head" style="margin-bottom:14px;">
+                  <h2 class="panel-title">Live Card Preview</h2>
+                </div>
+                <div class="poster-preview" id="moviePreviewCard">
+                  <img id="previewImg" src="" alt="" style="display:none;" referrerpolicy="no-referrer" />
+                  <div class="poster-preview-scrim"></div>
+                  <div class="poster-preview-copy">
+                    <div class="preview-access premium" id="previewAccess">Premium</div>
+                    <div id="previewTitle" style="font-family:var(--font-display);font-size:1.125rem;font-weight:700;">Untitled Film</div>
+                    <div id="previewMeta" style="font-size:0.75rem;color:var(--text-secondary);margin-top:4px;">English · Drama · 2026 · 1h 52m</div>
+                  </div>
+                </div>
+                <p id="previewSynopsis" style="font-size:0.8125rem;color:var(--text-secondary);text-align:center;max-width:34ch;margin:0 auto;">
+                  Movie description appears on the hero banner and inside the player modal.
+                </p>
+                <div class="preview-meta-list">
+                  <div>Gallery stills: <strong id="previewGalleryCount">0</strong></div>
+                  <div>Stream source: <strong id="previewStream">Preview stage</strong></div>
+                  <div>Hero banner: <strong id="previewHero">Standard row</strong></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Movie List</h2>
+                  <p class="panel-sub" id="catalogCountSub">0 movies in Firestore</p>
+                </div>
+                <div class="toolbar" style="margin-bottom:0;">
+                  <input type="search" id="movieSearchInput" class="input" style="height:36px;max-width:200px;" placeholder="Search movies..." />
+                  <select id="movieGenreFilter" class="select" style="height:36px;">
+                    <option value="All">All Genres</option>
+                    <option value="Action">Action</option>
+                    <option value="Drama">Drama</option>
+                    <option value="Comedy">Comedy</option>
+                    <option value="Thriller">Thriller</option>
+                    <option value="Kids">Kids</option>
+                  </select>
+                  <select id="movieAccessFilter" class="select" style="height:36px;">
+                    <option value="All">All Access</option>
+                    <option value="Free">Free</option>
+                    <option value="Premium">Premium</option>
+                  </select>
+                </div>
+              </div>
+              <div class="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Movie</th>
+                      <th>Language</th>
+                      <th>Genre</th>
+                      <th>Year / Runtime</th>
+                      <th>Access</th>
+                      <th>Hero</th>
+                      <th class="num">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="catalogTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- MANAGE USERS -->
+          <section id="tab-users" class="tab-panel" hidden>
+            <div class="page-header">
+              <div>
+                <h1 class="page-title">Manage Users</h1>
+                <p class="page-sub">Search accounts, inspect watch history, grant/revoke passes, or suspend abusive users in <span class="mono">/users</span>.</p>
+              </div>
+            </div>
+            <div class="toolbar">
+              <input type="search" id="userSearchInput" class="input" placeholder="Search name, UID, or plan…" />
+              <select id="userStatusFilter" class="select" aria-label="Filter users by status">
+                <option value="All">All Statuses</option>
+                <option value="active">Active Subscribers</option>
+                <option value="trial">20-Day Trial</option>
+                <option value="inactive">Inactive</option>
+                <option value="expired">Expired</option>
+                <option value="banned">Banned</option>
+              </select>
+            </div>
+            <div class="panel">
+              <div class="table-scroll">
+                <table>
+                  <thead>
+                    <tr><th>User</th><th>Plan</th><th>Status</th><th>Valid Until</th><th class="num">Watch Time</th><th class="num">Actions</th></tr>
+                  </thead>
+                  <tbody id="usersTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- COUPONS -->
+          <section id="tab-coupons" class="tab-panel" hidden>
+            <div class="page-header">
+              <div>
+                <h1 class="page-title">Coupon Generator</h1>
+                <p class="page-sub">Promo codes saved at <span class="mono">/coupons/{code}</span> and verified server-side by <span class="mono">/api/validate-coupon</span>.</p>
+              </div>
+            </div>
+            <div class="two-col-layout">
+              <form class="panel" id="couponForm">
+                <div class="form-grid cols-2">
+                  <div class="field">
+                    <label for="cCode">Coupon Code *</label>
+                    <div style="display:flex;gap:8px;">
+                      <input type="text" id="cCode" class="input mono" placeholder="FIRST91" minlength="3" maxlength="32" required style="text-transform:uppercase;" />
+                      <button type="button" class="btn-secondary" id="genCodeBtn">Random</button>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="cPlan">Applicable Plan</label>
+                    <select id="cPlan" class="select">
+                      <option value="All">All Plans</option>
+                      <option value="Indie">Indie (₹99/mo)</option>
+                      <option value="Cinema">Cinema (₹199/mo)</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="cType">Discount Type</label>
+                    <select id="cType" class="select">
+                      <option value="percent" selected>Percentage (%)</option>
+                      <option value="flat">Flat Amount (₹)</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="cValue">Discount Value *</label>
+                    <input type="number" id="cValue" class="input tabular" value="50" min="1" max="10000" required />
+                  </div>
+                  <div class="field" style="grid-column:1 / -1;">
+                    <label>Quick Discount Presets (India Launch)</label>
+                    <div class="preset-row" id="couponPresetRow">
+                      <button type="button" class="preset-btn" data-preset-pct="25" data-preset-code="SAVE25">25% off</button>
+                      <button type="button" class="preset-btn active" data-preset-pct="50" data-preset-code="WELCOME50">50% off</button>
+                      <button type="button" class="preset-btn" data-preset-pct="64" data-preset-code="STREAM64">64% off</button>
+                      <button type="button" class="preset-btn" data-preset-pct="80" data-preset-code="BINGE80">80% off</button>
+                      <button type="button" class="preset-btn" data-preset-pct="91" data-preset-code="FIRST91">91% off</button>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="cMaxUses">Max Usage Limit *</label>
+                    <input type="number" id="cMaxUses" class="input tabular" value="200" min="1" max="1000000" required />
+                  </div>
+                  <div class="field">
+                    <label for="cExpiry">Expiry Date *</label>
+                    <input type="date" id="cExpiry" class="input tabular" value="2027-06-30" required />
+                  </div>
+                </div>
+                <label class="checkbox-row" style="margin-top:16px;">
+                  <input type="checkbox" id="cActive" checked />
+                  Active immediately (uncheck to save as paused)
+                </label>
+                <div style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap;">
+                  <button type="submit" class="btn-primary">Create Coupon</button>
+                  <button type="button" class="btn-secondary" id="seedLaunchCouponsBtn">Add FIRST91 &amp; WELCOME50</button>
+                </div>
+              </form>
+              <div class="panel">
+                <h2 class="panel-title" style="margin-bottom:6px;">Checkout Price Preview</h2>
+                <p style="font-size:0.8125rem;color:var(--text-secondary);">Final amounts calculated in paise (minimum ₹1 for Razorpay orders).</p>
+                <div class="price-preview-box">
+                  <div class="price-preview-row">
+                    <span>Indie Monthly</span>
+                    <span><span class="price-strike">₹99</span><span class="price-final tabular" id="prevIndiePrice">₹49.50</span></span>
+                  </div>
+                  <div class="price-preview-row">
+                    <span>Cinema Monthly</span>
+                    <span><span class="price-strike">₹199</span><span class="price-final tabular" id="prevCinemaPrice">₹99.50</span></span>
+                  </div>
+                </div>
+                <p style="font-size:0.75rem;color:var(--text-muted);margin-top:12px;">
+                  Usage counts increment atomically inside <span class="mono">/api/verify-payment</span> only after Razorpay HMAC-SHA256 signature verification succeeds.
+                </p>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="table-scroll">
+                <table>
+                  <thead><tr><th>Code</th><th>Discount</th><th>Plan</th><th>Usage</th><th>Expires</th><th>Status</th><th class="num">Actions</th></tr></thead>
+                  <tbody id="couponsTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- NOTIFICATIONS -->
+          <section id="tab-notifications" class="tab-panel" hidden>
+            <div class="page-header">
+              <div>
+                <h1 class="page-title">Notifications</h1>
+                <p class="page-sub">Published announcements appear live inside the viewer bell menu.</p>
+              </div>
+            </div>
+            <div class="two-col-layout">
+              <form class="panel" id="notifForm">
+                <div class="form-grid cols-2">
+                  <div class="field">
+                    <label for="nAudience">Audience</label>
+                    <select id="nAudience" class="select">
+                      <option value="All Users">All Users</option>
+                      <option value="Paid Subscribers">Paid Subscribers</option>
+                      <option value="Free Tier">Free Tier</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="nCategory">Category</label>
+                    <select id="nCategory" class="select">
+                      <option value="New Release">New Release</option>
+                      <option value="Offer">Offer</option>
+                      <option value="Announcement">Announcement</option>
+                      <option value="Account">Account</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field" style="margin-top:14px;">
+                  <label for="nTargetMovie">Target Movie Link (optional)</label>
+                  <select id="nTargetMovie" class="select">
+                    <option value="">None (General announcement)</option>
+                  </select>
+                  <span class="field-hint">Tapping this notification in the viewer bell dropdown opens the selected movie directly.</span>
+                </div>
+                <div class="field" style="margin-top:14px;">
+                  <label for="nTitle">Headline *</label>
+                  <input type="text" id="nTitle" class="input" maxlength="140" required />
+                </div>
+                <div class="field" style="margin-top:14px;">
+                  <label for="nBody">Message *</label>
+                  <textarea id="nBody" class="textarea" maxlength="500" required></textarea>
+                </div>
+                <div style="margin-top:18px;">
+                  <button type="submit" class="btn-primary">Publish Notification</button>
+                </div>
+              </form>
+              <div class="panel">
+                <h2 class="panel-title" style="margin-bottom:12px;">Preview</h2>
+                <div class="push-preview">
+                  <div class="push-head"><span>ReelBase · <span id="prevNotifCat">New Release</span></span><span>Just now</span></div>
+                  <div class="push-title" id="prevNotifTitle">Headline preview</div>
+                  <div class="push-body" id="prevNotifBody">Message preview appears here.</div>
+                  <div id="prevNotifMovie" style="font-size:0.75rem;color:#ff6b74;font-weight:600;margin-top:8px;" hidden></div>
+                </div>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="table-scroll">
+                <table>
+                  <thead><tr><th>Headline</th><th>Category</th><th>Audience</th><th>Target Movie</th><th class="num">Actions</th></tr></thead>
+                  <tbody id="notifsTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <!-- User Watch History Modal -->
+    <div class="modal-backdrop" id="historyModal" hidden role="dialog" aria-modal="true" aria-labelledby="historyModalTitle">
+      <div class="history-modal">
+        <div class="history-modal-head">
+          <div>
+            <h2 class="panel-title" id="historyModalTitle">Watch History</h2>
+            <p class="panel-sub" id="historyModalSub">Loading user watch history…</p>
+          </div>
+          <button type="button" class="btn-secondary btn-sm" id="closeHistoryModalBtn">Close</button>
+        </div>
+        <div class="history-modal-body">
+          <div class="table-scroll">
+            <table style="min-width:520px;">
+              <thead>
+                <tr><th>Movie</th><th class="num">Watch Time</th><th>Progress</th><th class="num">Skips</th><th class="num">Last Watched</th></tr>
+              </thead>
+              <tbody id="historyModalBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast-region" id="toastRegion" aria-live="polite"></div>
+
+    <script type="module">
+      import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
+      import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-auth.js';
+      import {
+        getFirestore, doc, getDoc, getDocs, getDocFromServer, setDoc, updateDoc, deleteDoc,
+        collection, query, limit, onSnapshot, addDoc, serverTimestamp, writeBatch,
+      } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
+
+      const ADMIN_EMAIL = 'hotavyabhatt444@gmail.com';
+      const OperationType = { CREATE: 'create', UPDATE: 'update', DELETE: 'delete', LIST: 'list', GET: 'get', WRITE: 'write' };
+
+      const cfg = await fetch('/firebase-applet-config.json').then((r) => r.json());
+      const app = initializeApp(cfg);
+      const auth = getAuth(app);
+      const db = getFirestore(app, cfg.firestoreDatabaseId);
+      const googleProvider = new GoogleAuthProvider();
+
+      function handleFirestoreError(error, operationType, path) {
+        const errInfo = {
+          error: error instanceof Error ? error.message : String(error),
+          authInfo: {
+            userId: auth.currentUser?.uid,
+            email: auth.currentUser?.email,
+            emailVerified: auth.currentUser?.emailVerified,
+            isAnonymous: auth.currentUser?.isAnonymous,
+            tenantId: auth.currentUser?.tenantId,
+            providerInfo: auth.currentUser?.providerData?.map((p) => ({ providerId: p.providerId, email: p.email })) || [],
+          },
+          operationType,
+          path,
+        };
+        console.error('Firestore Error: ', JSON.stringify(errInfo));
+        throw new Error(JSON.stringify(errInfo));
+      }
+
+      async function testConnection() {
+        try {
+          await getDocFromServer(doc(db, 'test', 'connection'));
+        } catch (error) {
+          if (error instanceof Error && error.message.includes('the client is offline')) {
+            console.error('Please check your Firebase configuration.');
+          }
+        }
+      }
+      testConnection();
+
+      // Seed data (invoked ONLY on explicit admin click, <= 8 docs)
+      const SEED_MOVIES = [
+        { id: 'monsoon-noir', title: 'Monsoon Noir', description: 'A suspended harbor detective has one storm-soaked night to uncover a coastal shipping cover-up.', releaseYear: 2026, duration: '2h 08m', durationSec: 7680, language: 'Hindi', genre: 'Thriller', posterUrl: '/src/assets/images/hero_monsoon_noir_1798192840580.jpg', gallery: ['/src/assets/images/hero_monsoon_noir_1798192840580.jpg'], videoUrl: '', accessType: 'Premium', featured: true, artKey: 'lighthouse', palette: ['#182436', '#d97706'] },
+        { id: 'salt-horizon', title: 'Salt Horizon', description: 'Stranded forty miles offshore during a squall, a veteran trawler captain fights to bring her vessel home before dawn.', releaseYear: 2026, duration: '1h 56m', durationSec: 6960, language: 'English', genre: 'Action', posterUrl: '/src/assets/images/poster_salt_horizon_1798192842438.jpg', gallery: ['/src/assets/images/poster_salt_horizon_1798192842438.jpg'], videoUrl: '', accessType: 'Premium', featured: true, artKey: 'waves', palette: ['#0f1c2e', '#c97b32'] },
+        { id: 'night-express', title: 'Night Express', description: 'On a winter mountain sleeper, a cartographer finds one carriage missing from the manifest.', releaseYear: 2025, duration: '1h 48m', durationSec: 6480, language: 'Hindi', genre: 'Thriller', posterUrl: '/src/assets/images/poster_night_express_1798192842735.jpg', gallery: ['/src/assets/images/poster_night_express_1798192842735.jpg'], videoUrl: '', accessType: 'Premium', featured: true, artKey: 'tracks', palette: ['#0d1821', '#e09b3d'] },
+        { id: 'paper-kites', title: 'Paper Kites', description: 'Three friends chase a runaway kite across golden-hour rooftops before leaving home.', releaseYear: 2025, duration: '1h 42m', durationSec: 6120, language: 'Regional', genre: 'Kids', posterUrl: '/src/assets/images/poster_paper_kites_1798192842343.jpg', gallery: ['/src/assets/images/poster_paper_kites_1798192842343.jpg'], videoUrl: '', accessType: 'Free', featured: false, artKey: 'dunes', palette: ['#3d251b', '#d97e38'] },
+        { id: 'cold-circuit', title: 'Cold Circuit', description: 'Inside a decommissioned radio observatory, a junior analyst intercepts a broadcast from tomorrow.', releaseYear: 2026, duration: '2h 02m', durationSec: 7320, language: 'English', genre: 'Action', posterUrl: '/src/assets/images/poster_cold_circuit_1798192841348.jpg', gallery: ['/src/assets/images/poster_cold_circuit_1798192841348.jpg'], videoUrl: '', accessType: 'Premium', featured: false, artKey: 'arches', palette: ['#182026', '#7a94a6'] },
+        { id: 'velvet-stage', title: 'The Velvet Stage', description: 'Session musicians reunite for one final unrecorded farewell night inside a historic jazz theater.', releaseYear: 2025, duration: '1h 38m', durationSec: 5880, language: 'English', genre: 'Drama', posterUrl: '/src/assets/images/poster_velvet_stage_1798192844242.jpg', gallery: ['/src/assets/images/poster_velvet_stage_1798192844242.jpg'], videoUrl: '', accessType: 'Free', featured: false, artKey: 'rings', palette: ['#2e1015', '#c89b4b'] },
+        { id: 'nine-rupees', title: 'Nine Rupees Short', description: 'A sharp comedy about three commuters chasing a lost envelope before the evening ferry departs.', releaseYear: 2026, duration: '1h 28m', durationSec: 5280, language: 'Hindi', genre: 'Comedy', posterUrl: '', gallery: [], videoUrl: '', accessType: 'Free', featured: false, artKey: 'tracks', palette: ['#14211e', '#49a078'] },
+        { id: 'little-comet', title: 'Little Comet', description: 'Two siblings build a cardboard observatory on their terrace to catch a rare meteor shower.', releaseYear: 2026, duration: '1h 18m', durationSec: 4680, language: 'English', genre: 'Kids', posterUrl: '', gallery: [], videoUrl: '', accessType: 'Free', featured: false, artKey: 'moon', palette: ['#121d2d', '#529eb0'] },
+      ];
+
+      let currentUser = null;
+      let unsubs = [];
+      let moviesList = [];
+      let usersList = [];
+      let couponsList = [];
+      let notifsList = [];
+      let searchLogs = [];
+      let telemetryMap = {};
+      let editingMovieId = null;
+
+      function esc(s) {
+        return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      }
+      function safeMediaUrl(raw) {
+        const s = String(raw || '').trim();
+        if (!s) return '';
+        if (s.startsWith('/') && !s.startsWith('//')) return s;
+        try {
+          const u = new URL(s);
+          return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : '';
+        } catch {
+          return '';
+        }
+      }
+      function toast(msg) {
+        const el = document.createElement('div');
+        el.className = 'toast';
+        el.textContent = msg;
+        document.getElementById('toastRegion').appendChild(el);
+        setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 200ms ease'; setTimeout(() => el.remove(), 220); }, 2800);
+      }
+      function parseDurationSec(str) {
+        const h = str.match(/(\d+)\s*h/i);
+        const m = str.match(/(\d+)\s*m/i);
+        return Math.max(60, Math.min(86400, (h ? Number(h[1]) * 3600 : 0) + (m ? Number(m[1]) * 60 : 0) || 5400));
+      }
+      function makeSlugId(title) {
+        const base = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 64) || 'movie';
+        return `${base}-${Date.now().toString(36)}`.replace(/[^a-zA-Z0-9_\-]/g, '');
+      }
+
+      function clearListeners() {
+        unsubs.forEach((fn) => fn());
+        unsubs = [];
+      }
+
+      function startAdminListeners() {
+        clearListeners();
+
+        unsubs.push(onSnapshot(query(collection(db, 'movies'), limit(50)), (snap) => {
+          moviesList = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          renderOverview();
+          renderCatalogTable();
+          renderNotifMovieOptions();
+          renderNotifs();
+        }, (err) => handleFirestoreError(err, OperationType.LIST, 'movies')));
+
+        unsubs.push(onSnapshot(query(collection(db, 'users'), limit(100)), (snap) => {
+          usersList = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          renderOverview();
+          renderUsers();
+        }, (err) => handleFirestoreError(err, OperationType.LIST, 'users')));
+
+        unsubs.push(onSnapshot(query(collection(db, 'coupons'), limit(50)), (snap) => {
+          couponsList = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          renderCoupons();
+        }, (err) => handleFirestoreError(err, OperationType.LIST, 'coupons')));
+
+        unsubs.push(onSnapshot(query(collection(db, 'notifications'), limit(50)), (snap) => {
+          notifsList = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+          renderNotifs();
+        }, (err) => handleFirestoreError(err, OperationType.LIST, 'notifications')));
+
+        unsubs.push(onSnapshot(query(collection(db, 'analytics/searches/queries'), limit(100)), (snap) => {
+          searchLogs = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+          renderOverview();
+        }, (err) => handleFirestoreError(err, OperationType.LIST, 'analytics/searches/queries')));
+
+        unsubs.push(onSnapshot(query(collection(db, 'analytics/telemetry/users'), limit(100)), (snap) => {
+          const next = {};
+          snap.docs.forEach((d) => { next[d.id] = d.data(); });
+          telemetryMap = next;
+          renderOverview();
+          renderUsers();
+        }, (err) => handleFirestoreError(err, OperationType.LIST, 'analytics/telemetry/users')));
+      }
+
+      async function verifyAdminAccess(user) {
+        if (!user || !user.emailVerified) return false;
+        if (user.email === ADMIN_EMAIL) return true;
+        try {
+          const snap = await getDoc(doc(db, 'admins', user.uid));
+          return snap.exists();
+        } catch {
+          return false;
+        }
+      }
+
+      onAuthStateChanged(auth, async (user) => {
+        const authGate = document.getElementById('authGate');
+        const adminShell = document.getElementById('adminShell');
+        const gateMsg = document.getElementById('authGateMessage');
+        const switchBtn = document.getElementById('adminWrongAccountSignOut');
+
+        if (!user) {
+          clearListeners();
+          currentUser = null;
+          authGate.hidden = false;
+          adminShell.hidden = true;
+          gateMsg.textContent = 'Sign in with your administrator Google account to manage movies, users, coupons, and live broadcasts.';
+          switchBtn.style.display = 'none';
+          return;
+        }
+
+        const isAdmin = await verifyAdminAccess(user);
+        if (!isAdmin) {
+          clearListeners();
+          currentUser = null;
+          authGate.hidden = false;
+          adminShell.hidden = true;
+          gateMsg.textContent = `Signed in as ${user.email}, which does not have admin access.`;
+          switchBtn.style.display = 'inline-flex';
+          return;
+        }
+
+        currentUser = user;
+        document.getElementById('adminEmailLabel').textContent = user.email;
+        authGate.hidden = true;
+        adminShell.hidden = false;
+        startAdminListeners();
+      });
+
+      document.getElementById('adminSignInBtn').addEventListener('click', () => signInWithPopup(auth, googleProvider).catch((err) => toast(err.message)));
+      document.getElementById('adminWrongAccountSignOut').addEventListener('click', () => signOut(auth));
+      document.getElementById('adminSignOutBtn').addEventListener('click', () => signOut(auth));
+
+      // Sidebar & Tabs
+      const sidebar = document.getElementById('sidebar');
+      const overlay = document.getElementById('sidebarOverlay');
+      document.getElementById('menuToggleBtn').addEventListener('click', () => { sidebar.classList.add('open'); overlay.classList.add('open'); });
+      document.getElementById('sidebarCloseBtn').addEventListener('click', () => { sidebar.classList.remove('open'); overlay.classList.remove('open'); });
+      overlay.addEventListener('click', () => { sidebar.classList.remove('open'); overlay.classList.remove('open'); });
+
+      const TAB_TITLES = { overview: 'Overview Analytics', upload: 'Upload Movie', users: 'Manage Users', coupons: 'Coupon Generator', notifications: 'Notifications' };
+      function switchTab(tab) {
+        document.querySelectorAll('.tab-panel').forEach((p) => { p.hidden = p.id !== `tab-${tab}`; });
+        document.querySelectorAll('.side-link[data-tab]').forEach((b) => {
+          const active = b.getAttribute('data-tab') === tab;
+          b.classList.toggle('active', active);
+          b.setAttribute('aria-selected', String(active));
+        });
+        document.getElementById('breadcrumbCurrent').textContent = TAB_TITLES[tab] || 'Overview';
+        sidebar.classList.remove('open');
+        overlay.classList.remove('open');
+      }
+      document.querySelectorAll('.side-link[data-tab]').forEach((b) => b.addEventListener('click', () => switchTab(b.getAttribute('data-tab'))));
+      document.getElementById('topPrimaryBtn').addEventListener('click', () => switchTab('upload'));
+
+      document.getElementById('pingHealthBtn').addEventListener('click', async () => {
+        try {
+          const res = await fetch('/api/health');
+          const d = await res.json();
+          toast(d?.status === 'ok' ? `API ok (${new Date(d.timestamp).toLocaleTimeString()})` : 'API error');
+        } catch {
+          toast('API unreachable');
+        }
+      });
+
+      // Seed Sample Catalog (explicit admin click only)
+      document.getElementById('seedCatalogBtn').addEventListener('click', async () => {
+        if (!currentUser) return;
+        const btn = document.getElementById('seedCatalogBtn');
+        btn.disabled = true;
+        try {
+          const batch = writeBatch(db);
+          SEED_MOVIES.forEach((m) => {
+            batch.set(doc(db, 'movies', m.id), {
+              title: m.title,
+              description: m.description,
+              releaseYear: m.releaseYear,
+              duration: m.duration,
+              durationSec: m.durationSec,
+              language: m.language,
+              genre: m.genre,
+              posterUrl: m.posterUrl,
+              gallery: m.gallery,
+              videoUrl: m.videoUrl,
+              accessType: m.accessType,
+              featured: m.featured,
+              artKey: m.artKey,
+              palette: m.palette,
+              ownerId: currentUser.uid,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          });
+          await batch.commit();
+          toast('Seeded 8 sample movies to Firestore');
+        } catch (err) {
+          handleFirestoreError(err, OperationType.WRITE, 'movies');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      function formatWatchDuration(totalSec) {
+        const s = Math.max(0, Math.round(Number(totalSec) || 0));
+        if (s < 60) return `${s}s`;
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        const rem = s % 60;
+        if (h > 0) return `${h}h ${m}m`;
+        return `${m}m ${rem}s`;
+      }
+
+      // Overview Analytics (9 real-time KPIs + Top Searched Movies + Genre distribution)
+      function renderOverview() {
+        const now = Date.now();
+        const activeSubscribers = usersList.filter((u) => !u.banned && u.subscriptionStatus === 'active' && Number(u.validUntil) > now).length;
+        const trialUsers = usersList.filter((u) => !u.banned && u.subscriptionStatus === 'trial' && Number(u.validUntil) > now).length;
+        const bannedCount = usersList.filter((u) => u.banned === true).length;
+
+        const telValues = Object.values(telemetryMap);
+        const totalVisits = telValues.reduce((sum, t) => sum + (Number(t.visits) || 0), 0);
+        const totalImpressions = telValues.reduce((sum, t) => sum + (Number(t.impressions) || 0), 0);
+        const totalClicks = telValues.reduce((sum, t) => sum + (Number(t.clicks) || 0), 0);
+        const totalSessions = telValues.reduce((sum, t) => sum + (Number(t.sessions) || 0), 0);
+        const totalWatchSec = telValues.reduce((sum, t) => sum + (Number(t.totalWatchSec) || 0), 0);
+        const totalSkips = telValues.reduce((sum, t) => sum + (Number(t.skips) || 0), 0);
+
+        const ctr = totalImpressions > 0 ? ((totalClicks / totalImpressions) * 100).toFixed(1) : '0.0';
+        const avgWatchSec = totalSessions > 0 ? Math.round(totalWatchSec / totalSessions) : 0;
+        const skipRate = totalSessions > 0 ? ((totalSkips / totalSessions) * 100).toFixed(1) : '0.0';
+
+        document.getElementById('kpiGrid').innerHTML = [
+          { label: 'Total Users', value: usersList.length, delta: bannedCount ? `${bannedCount} banned` : `${moviesList.length} catalog titles`, cls: bannedCount ? 'warn' : 'muted' },
+          { label: 'Active Subscribers', value: activeSubscribers, delta: 'Paid active passes', cls: '' },
+          { label: '20-Day Trial Users', value: trialUsers, delta: 'Active free trials', cls: 'warn' },
+          { label: 'Total Visits', value: totalVisits.toLocaleString(), delta: '1 write per session batch', cls: 'muted' },
+          { label: 'Movie Impressions', value: totalImpressions.toLocaleString(), delta: 'IntersectionObserver deduped', cls: 'muted' },
+          { label: 'Movie Clicks', value: totalClicks.toLocaleString(), delta: 'Card & notification opens', cls: 'muted' },
+          { label: 'Overall CTR', value: `${ctr}%`, delta: `${totalClicks} / ${totalImpressions} views`, cls: '' },
+          { label: 'Avg Watch Time', value: formatWatchDuration(avgWatchSec), delta: `${formatWatchDuration(totalWatchSec)} total (${totalSessions} plays)`, cls: '' },
+          { label: 'Skip Rate', value: `${skipRate}%`, delta: `${totalSkips} skips (>10s / <20% exit)`, cls: Number(skipRate) > 40 ? 'warn' : 'muted' },
+        ].map((k) => `<div class="kpi-card"><div class="kpi-label">${esc(k.label)}</div><div class="kpi-value">${k.value}</div><div class="kpi-delta ${esc(k.cls)}">${esc(k.delta)}</div></div>`).join('');
+
+        // Top Searched Movies / Terms aggregation
+        const agg = {};
+        searchLogs.forEach((s) => {
+          const raw = String(s.query || '').trim();
+          if (!raw) return;
+          const key = raw.toLowerCase();
+          if (!agg[key]) {
+            agg[key] = { query: raw, count: 0, matchesSum: 0, lastMs: 0 };
+          }
+          agg[key].count += 1;
+          agg[key].matchesSum += Number(s.resultCount || 0);
+          const ms = s.createdAt?.toMillis ? s.createdAt.toMillis() : 0;
+          if (ms > agg[key].lastMs) agg[key].lastMs = ms;
+        });
+        const topTerms = Object.values(agg).sort((a, b) => b.count - a.count || b.lastMs - a.lastMs).slice(0, 10);
+        const topBody = document.getElementById('topSearchesBody');
+        if (!topTerms.length) {
+          topBody.innerHTML = `<tr><td colspan="4" style="text-align:center;padding:24px;color:var(--text-secondary);">No search trends recorded yet.</td></tr>`;
+        } else {
+          topBody.innerHTML = topTerms.map((item) => {
+            const matchedMovie = moviesList.find((m) => m.title.toLowerCase().includes(item.query.toLowerCase()));
+            const label = matchedMovie ? `${esc(matchedMovie.title)} <span style="font-size:0.7rem;color:var(--text-muted);">(${esc(item.query)})</span>` : esc(item.query);
+            return `<tr>
+              <td><strong>${label}</strong></td>
+              <td class="num">${item.count}</td>
+              <td class="num">${Math.round(item.matchesSum / item.count)}</td>
+              <td class="num" style="color:var(--text-muted);">${item.lastMs ? new Date(item.lastMs).toLocaleDateString() : '—'}</td>
+            </tr>`;
+          }).join('');
+        }
+
+        const counts = { Action: 0, Drama: 0, Comedy: 0, Thriller: 0, Kids: 0 };
+        moviesList.forEach((m) => { if (counts[m.genre] !== undefined) counts[m.genre]++; });
+        const colors = { Action: '#d1343e', Drama: '#e2a03f', Comedy: '#49a078', Thriller: '#7a94a6', Kids: '#b78ef0' };
+        const total = Math.max(1, moviesList.length);
+        document.getElementById('genreBars').innerHTML = Object.entries(counts)
+          .map(([g, c]) => {
+            const pct = Math.round((c / total) * 100);
+            return `<div><div class="bar-row-meta"><span>${g}</span><span class="tabular" style="color:var(--text-secondary);">${c} (${pct}%)</span></div><div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${colors[g]};"></div></div></div>`;
+          }).join('');
+
+        const sBody = document.getElementById('searchLogsBody');
+        if (searchLogs.length === 0) {
+          sBody.innerHTML = `<tr><td colspan="4" style="text-align:center;padding:24px;color:var(--text-secondary);">No search logs yet.</td></tr>`;
+        } else {
+          sBody.innerHTML = searchLogs.slice(0, 15).map((s) => `
+            <tr>
+              <td><strong>${esc(s.query)}</strong></td>
+              <td class="mono" style="font-size:0.75rem;color:var(--text-secondary);">${esc(String(s.userId || '').slice(0, 12))}…</td>
+              <td class="num">${s.resultCount ?? 0}</td>
+              <td class="num" style="color:var(--text-muted);">${s.createdAt?.toDate ? s.createdAt.toDate().toLocaleString() : '—'}</td>
+            </tr>`).join('');
+        }
+      }
+
+      // Movie Upload / Edit Form
+      function getGalleryUrls() {
+        return document.getElementById('mGalleryUrls').value.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 8);
+      }
+
+      function renderGalleryThumbs() {
+        const list = getGalleryUrls().map(safeMediaUrl).filter(Boolean);
+        const wrap = document.getElementById('galleryThumbs');
+        wrap.innerHTML = list.map((src, i) => `<div class="gallery-thumb"><img src="${esc(src)}" alt="Still ${i + 1}" referrerpolicy="no-referrer" /><button type="button" data-rm-gal="${i}">×</button></div>`).join('');
+        wrap.querySelectorAll('[data-rm-gal]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const idx = Number(b.getAttribute('data-rm-gal'));
+            list.splice(idx, 1);
+            document.getElementById('mGalleryUrls').value = list.join(', ');
+            renderGalleryThumbs();
+            updatePreview();
+          });
+        });
+      }
+
+      function updatePreview() {
+        const title = document.getElementById('mTitle').value.trim() || 'Untitled Film';
+        const lang = document.getElementById('mLanguage').value;
+        const genre = document.getElementById('mGenre').value;
+        const year = document.getElementById('mYear').value || '2026';
+        const dur = document.getElementById('mDuration').value.trim() || '1h 52m';
+        const access = document.getElementById('mAccess').value;
+        const accent = document.getElementById('mAccent').value;
+        const poster = document.getElementById('mPosterUrl').value.trim();
+        const desc = document.getElementById('mDescription').value.trim();
+        const vid = document.getElementById('mVideoUrl').value.trim();
+
+        document.getElementById('previewTitle').textContent = title;
+        const acc = document.getElementById('previewAccess');
+        acc.textContent = access;
+        acc.className = `preview-access ${access.toLowerCase()}`;
+        document.getElementById('previewMeta').textContent = `${lang} · ${genre} · ${year} · ${dur}`;
+        document.getElementById('previewSynopsis').textContent = desc || 'Movie description appears on the hero banner and inside the player modal.';
+        document.getElementById('previewGalleryCount').textContent = String(getGalleryUrls().length);
+        document.getElementById('previewStream').textContent = vid ? (vid.includes('.m3u8') ? 'HLS stream' : 'Direct video URL') : 'Preview stage';
+        document.getElementById('previewHero').textContent = document.getElementById('mFeatured').checked ? 'Featured in Hero' : 'Standard row';
+
+        document.getElementById('moviePreviewCard').style.background = `linear-gradient(155deg, ${accent} 0%, #0d0f14 78%)`;
+        const pImg = document.getElementById('previewImg');
+        if (poster) { pImg.src = poster; pImg.style.display = 'block'; pImg.onerror = () => { pImg.style.display = 'none'; }; }
+        else pImg.style.display = 'none';
+      }
+
+      ['mTitle', 'mLanguage', 'mGenre', 'mYear', 'mDuration', 'mAccess', 'mAccent', 'mPosterUrl', 'mDescription', 'mVideoUrl', 'mFeatured'].forEach((id) => {
+        document.getElementById(id).addEventListener('input', updatePreview);
+        document.getElementById(id).addEventListener('change', updatePreview);
+      });
+      document.getElementById('mGalleryUrls').addEventListener('input', () => { renderGalleryThumbs(); updatePreview(); });
+
+      function resetForm() {
+        editingMovieId = null;
+        document.getElementById('uploadMovieForm').reset();
+        document.getElementById('editBanner').hidden = true;
+        document.getElementById('movieFormTitle').textContent = 'Add New Movie';
+        document.getElementById('submitMovieBtn').textContent = 'Publish Movie';
+        renderGalleryThumbs();
+        updatePreview();
+      }
+      document.getElementById('resetMovieFormBtn').addEventListener('click', resetForm);
+      document.getElementById('cancelEditBtn').addEventListener('click', resetForm);
+
+      function startEdit(m) {
+        editingMovieId = m.id;
+        document.getElementById('mTitle').value = m.title || '';
+        document.getElementById('mLanguage').value = m.language || 'English';
+        document.getElementById('mDescription').value = m.description || '';
+        document.getElementById('mYear').value = m.releaseYear || 2026;
+        document.getElementById('mDuration').value = m.duration || '1h 52m';
+        document.getElementById('mGenre').value = m.genre || 'Drama';
+        document.getElementById('mAccess').value = m.accessType || 'Free';
+        document.getElementById('mAccent').value = (m.palette && m.palette[1]) || '#d1343e';
+        document.getElementById('mPosterUrl').value = m.posterUrl || '';
+        document.getElementById('mGalleryUrls').value = (m.gallery || []).join(', ');
+        document.getElementById('mVideoUrl').value = m.videoUrl || '';
+        document.getElementById('mFeatured').checked = Boolean(m.featured);
+        document.getElementById('editBanner').hidden = false;
+        document.getElementById('editingMovieName').textContent = m.title;
+        document.getElementById('movieFormTitle').textContent = 'Edit Movie';
+        document.getElementById('submitMovieBtn').textContent = 'Update Movie';
+        renderGalleryThumbs();
+        updatePreview();
+        document.getElementById('uploadMovieForm').scrollIntoView({ behavior: 'smooth' });
+      }
+
+      document.getElementById('uploadMovieForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!currentUser) return;
+        const title = document.getElementById('mTitle').value.trim().slice(0, 160);
+        const description = document.getElementById('mDescription').value.trim().slice(0, 2000);
+        const duration = document.getElementById('mDuration').value.trim().slice(0, 40) || '1h 45m';
+        if (!title || !description) return;
+
+        const payload = {
+          title,
+          description,
+          releaseYear: Math.min(2035, Math.max(1950, Number(document.getElementById('mYear').value) || 2026)),
+          duration,
+          durationSec: parseDurationSec(duration),
+          language: document.getElementById('mLanguage').value,
+          genre: document.getElementById('mGenre').value,
+          posterUrl: document.getElementById('mPosterUrl').value.trim().slice(0, 2048),
+          gallery: getGalleryUrls(),
+          videoUrl: document.getElementById('mVideoUrl').value.trim().slice(0, 2048),
+          accessType: document.getElementById('mAccess').value,
+          featured: document.getElementById('mFeatured').checked,
+          artKey: 'moon',
+          palette: ['#151a24', document.getElementById('mAccent').value],
+          updatedAt: serverTimestamp(),
+        };
+
+        try {
+          if (editingMovieId) {
+            await updateDoc(doc(db, 'movies', editingMovieId), payload);
+            toast(`Updated “${title}”`);
+          } else {
+            const id = makeSlugId(title);
+            await setDoc(doc(db, 'movies', id), {
+              ...payload,
+              ownerId: currentUser.uid,
+              createdAt: serverTimestamp(),
+            });
+            toast(`Published “${title}”`);
+          }
+          resetForm();
+        } catch (err) {
+          handleFirestoreError(err, editingMovieId ? OperationType.UPDATE : OperationType.CREATE, 'movies');
+        }
+      });
+
+      function renderCatalogTable() {
+        const q = document.getElementById('movieSearchInput').value.trim().toLowerCase();
+        const gf = document.getElementById('movieGenreFilter').value;
+        const af = document.getElementById('movieAccessFilter').value;
+        const list = moviesList.filter((m) => {
+          if (q && !(m.title + ' ' + m.genre + ' ' + m.language).toLowerCase().includes(q)) return false;
+          if (gf !== 'All' && m.genre !== gf) return false;
+          if (af !== 'All' && m.accessType !== af) return false;
+          return true;
+        });
+
+        document.getElementById('catalogCountSub').textContent = `${moviesList.length} movies in Firestore`;
+        const tbody = document.getElementById('catalogTableBody');
+        if (!list.length) {
+          tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:28px;color:var(--text-secondary);">No movies found. Use Upload Movie or Seed Sample Catalog in Overview.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = list.map((m) => {
+          const isFree = m.accessType === 'Free';
+          const thumbUrl = safeMediaUrl(m.posterUrl);
+          return `<tr>
+            <td><div class="movie-cell"><div class="row-thumb">${thumbUrl ? `<img src="${esc(thumbUrl)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()" />` : 'IMG'}</div><div><strong>${esc(m.title)}</strong><div style="font-size:0.75rem;color:var(--text-muted);">${(m.gallery || []).length} stills · ${m.videoUrl ? 'Stream URL' : 'Preview'}</div></div></div></td>
+            <td>${esc(m.language)}</td>
+            <td>${esc(m.genre)}</td>
+            <td class="tabular">${esc(m.releaseYear)} · ${esc(m.duration)}</td>
+            <td><span class="status-text ${isFree ? 'free' : 'premium'}">● ${esc(m.accessType)}</span></td>
+            <td><button type="button" class="btn-secondary btn-sm" data-hero="${esc(m.id)}">${m.featured ? 'Featured' : 'Promote'}</button></td>
+            <td class="num" style="white-space:nowrap;">
+              <button type="button" class="btn-secondary btn-sm" data-edit="${esc(m.id)}">Edit</button>
+              <button type="button" class="btn-secondary btn-sm" data-acc="${esc(m.id)}">${isFree ? 'Make Premium' : 'Make Free'}</button>
+              <button type="button" class="btn-danger-ghost" data-del="${esc(m.id)}">Delete</button>
+            </td>
+          </tr>`;
+        }).join('');
+
+        tbody.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => {
+          const m = moviesList.find((x) => x.id === b.getAttribute('data-edit'));
+          if (m) startEdit(m);
+        }));
+        tbody.querySelectorAll('[data-acc]').forEach((b) => b.addEventListener('click', async () => {
+          const m = moviesList.find((x) => x.id === b.getAttribute('data-acc'));
+          if (!m) return;
+          try {
+            await updateDoc(doc(db, 'movies', m.id), { accessType: m.accessType === 'Free' ? 'Premium' : 'Free', updatedAt: serverTimestamp() });
+            toast(`Updated access for ${m.title}`);
+          } catch (err) { handleFirestoreError(err, OperationType.UPDATE, `movies/${m.id}`); }
+        }));
+        tbody.querySelectorAll('[data-hero]').forEach((b) => b.addEventListener('click', async () => {
+          const m = moviesList.find((x) => x.id === b.getAttribute('data-hero'));
+          if (!m) return;
+          try {
+            await updateDoc(doc(db, 'movies', m.id), { featured: !m.featured, updatedAt: serverTimestamp() });
+            toast(`Updated hero status for ${m.title}`);
+          } catch (err) { handleFirestoreError(err, OperationType.UPDATE, `movies/${m.id}`); }
+        }));
+        tbody.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
+          const id = b.getAttribute('data-del');
+          try {
+            await deleteDoc(doc(db, 'movies', id));
+            if (editingMovieId === id) resetForm();
+            toast('Movie deleted');
+          } catch (err) { handleFirestoreError(err, OperationType.DELETE, `movies/${id}`); }
+        }));
+      }
+
+      ['movieSearchInput', 'movieGenreFilter', 'movieAccessFilter'].forEach((id) => {
+        document.getElementById(id).addEventListener('input', renderCatalogTable);
+        document.getElementById(id).addEventListener('change', renderCatalogTable);
+      });
+
+      // Users Management (Search, Watch History, Grant/Revoke Subscription, Ban/Unban)
+      const historyModal = document.getElementById('historyModal');
+      document.getElementById('closeHistoryModalBtn').addEventListener('click', () => { historyModal.hidden = true; });
+      historyModal.addEventListener('click', (e) => { if (e.target === historyModal) historyModal.hidden = true; });
+
+      async function openUserHistory(user) {
+        document.getElementById('historyModalTitle').textContent = `Watch History · ${user.displayName || 'Viewer'}`;
+        document.getElementById('historyModalSub').textContent = `UID: ${user.id}`;
+        const tbody = document.getElementById('historyModalBody');
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--text-secondary);">Loading watch history…</td></tr>`;
+        historyModal.hidden = false;
+        try {
+          const snap = await getDocs(query(collection(db, 'users', user.id, 'watchHistory'), limit(30)));
+          const items = snap.docs
+            .map((d) => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => (b.updatedAt?.toMillis?.() || 0) - (a.updatedAt?.toMillis?.() || 0));
+          if (!items.length) {
+            tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--text-secondary);">No watch history recorded yet for this user.</td></tr>`;
+            return;
+          }
+          tbody.innerHTML = items.map((h) => {
+            const pct = Math.max(0, Math.min(100, Number(h.progressPct) || 0));
+            return `<tr>
+              <td><strong>${esc(h.movieTitle || h.movieId)}</strong></td>
+              <td class="num">${formatWatchDuration(h.watchSeconds || 0)}</td>
+              <td class="tabular"><span class="progress-mini"><span style="width:${pct}%;"></span></span>${pct}%</td>
+              <td class="num">${h.skips || 0}</td>
+              <td class="num" style="color:var(--text-muted);">${h.updatedAt?.toDate ? h.updatedAt.toDate().toLocaleString() : '—'}</td>
+            </tr>`;
+          }).join('');
+        } catch (err) {
+          tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:24px;color:#ff8c94;">Could not load watch history.</td></tr>`;
+          handleFirestoreError(err, OperationType.LIST, `users/${user.id}/watchHistory`);
+        }
+      }
+
+      function renderUsers() {
+        const tbody = document.getElementById('usersTableBody');
+        const q = (document.getElementById('userSearchInput')?.value || '').trim().toLowerCase();
+        const stFilter = document.getElementById('userStatusFilter')?.value || 'All';
+
+        const filtered = usersList.filter((u) => {
+          const isBanned = u.banned === true;
+          const st = u.subscriptionStatus || 'inactive';
+          if (stFilter === 'banned' && !isBanned) return false;
+          if (stFilter !== 'All' && stFilter !== 'banned' && (isBanned || st !== stFilter)) return false;
+          if (q) {
+            const hay = `${u.displayName || ''} ${u.id || ''} ${u.planId || ''} ${st} ${isBanned ? 'banned' : ''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        if (!filtered.length) {
+          tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:28px;color:var(--text-secondary);">No matching user profiles found.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = filtered.map((u) => {
+          const isBanned = u.banned === true;
+          const statusCls = isBanned ? 'banned' : (u.subscriptionStatus || 'inactive');
+          const statusLabel = isBanned ? 'banned' : (u.subscriptionStatus || 'inactive');
+          const tel = telemetryMap[u.id];
+          const watchText = tel ? formatWatchDuration(tel.totalWatchSec || 0) : '0s';
+          return `
+          <tr>
+            <td>
+              <strong>${esc(u.displayName || 'Viewer')}</strong>${isBanned ? '<span class="banned-chip">Suspended</span>' : ''}
+              <div class="mono" style="font-size:0.75rem;color:var(--text-muted);">${esc(u.id)}</div>
+            </td>
+            <td style="text-transform:capitalize;">${esc(u.planId || 'free')}</td>
+            <td><span class="status-text ${esc(statusCls)}">● ${esc(statusLabel)}</span></td>
+            <td class="tabular" style="color:var(--text-secondary);">${u.validUntil ? new Date(u.validUntil).toLocaleDateString() : '—'}</td>
+            <td class="num tabular">${watchText}</td>
+            <td class="num" style="white-space:nowrap;">
+              <button type="button" class="btn-secondary btn-sm" data-history="${esc(u.id)}">History</button>
+              <button type="button" class="btn-secondary btn-sm" data-grant="${esc(u.id)}">Grant 30d</button>
+              <button type="button" class="btn-danger-ghost" data-expire="${esc(u.id)}">Revoke</button>
+              <button type="button" class="btn-danger-ghost" data-ban="${esc(u.id)}">${isBanned ? 'Unban' : 'Ban'}</button>
+            </td>
+          </tr>`;
+        }).join('');
+
+        tbody.querySelectorAll('[data-history]').forEach((b) => b.addEventListener('click', () => {
+          const u = usersList.find((x) => x.id === b.getAttribute('data-history'));
+          if (u) openUserHistory(u);
+        }));
+        tbody.querySelectorAll('[data-grant]').forEach((b) => b.addEventListener('click', async () => {
+          const id = b.getAttribute('data-grant');
+          try {
+            await updateDoc(doc(db, 'users', id), { subscriptionStatus: 'active', planId: 'cinema', billing: 'monthly', validUntil: Date.now() + 30 * 86400 * 1000, banned: false, updatedAt: serverTimestamp() });
+            toast('Granted 30-day Cinema pass');
+          } catch (err) { handleFirestoreError(err, OperationType.UPDATE, `users/${id}`); }
+        }));
+        tbody.querySelectorAll('[data-expire]').forEach((b) => b.addEventListener('click', async () => {
+          const id = b.getAttribute('data-expire');
+          try {
+            await updateDoc(doc(db, 'users', id), { subscriptionStatus: 'expired', planId: 'free', validUntil: Date.now() - 1000, updatedAt: serverTimestamp() });
+            toast('Subscription revoked');
+          } catch (err) { handleFirestoreError(err, OperationType.UPDATE, `users/${id}`); }
+        }));
+        tbody.querySelectorAll('[data-ban]').forEach((b) => b.addEventListener('click', async () => {
+          const id = b.getAttribute('data-ban');
+          const u = usersList.find((x) => x.id === id);
+          if (!u) return;
+          const nextBan = !(u.banned === true);
+          try {
+            const payload = nextBan
+              ? { banned: true, bannedReason: 'Suspended by administrator', subscriptionStatus: 'expired', planId: 'free', validUntil: Date.now() - 1000, updatedAt: serverTimestamp() }
+              : { banned: false, bannedReason: '', updatedAt: serverTimestamp() };
+            await updateDoc(doc(db, 'users', id), payload);
+            toast(nextBan ? 'User banned & access revoked' : 'User unbanned');
+          } catch (err) { handleFirestoreError(err, OperationType.UPDATE, `users/${id}`); }
+        }));
+      }
+
+      document.getElementById('userSearchInput').addEventListener('input', renderUsers);
+      document.getElementById('userStatusFilter').addEventListener('change', renderUsers);
+
+      // Coupons (with 25%, 50%, 64%, 80%, 91% India launch presets + live preview)
+      function formatPaiseInr(paise) {
+        const n = Math.max(100, Math.round(paise));
+        return n % 100 === 0 ? `₹${n / 100}` : `₹${(n / 100).toFixed(2)}`;
+      }
+      function updateCouponPreview() {
+        const type = document.getElementById('cType').value;
+        const val = Math.max(0, Number(document.getElementById('cValue').value) || 0);
+        const calc = (basePaise) => {
+          const disc = type === 'percent' ? Math.round((basePaise * Math.min(100, val)) / 100) : Math.round(val * 100);
+          return formatPaiseInr(Math.max(100, basePaise - disc));
+        };
+        document.getElementById('prevIndiePrice').textContent = calc(9900);
+        document.getElementById('prevCinemaPrice').textContent = calc(19900);
+        document.querySelectorAll('#couponPresetRow .preset-btn').forEach((b) => {
+          b.classList.toggle('active', type === 'percent' && Number(b.getAttribute('data-preset-pct')) === val);
+        });
+      }
+      document.getElementById('cType').addEventListener('change', updateCouponPreview);
+      document.getElementById('cValue').addEventListener('input', updateCouponPreview);
+      document.querySelectorAll('#couponPresetRow .preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const pct = Number(btn.getAttribute('data-preset-pct'));
+          const sugCode = btn.getAttribute('data-preset-code');
+          document.getElementById('cType').value = 'percent';
+          document.getElementById('cValue').value = String(pct);
+          if (!document.getElementById('cCode').value.trim()) {
+            document.getElementById('cCode').value = sugCode;
+          }
+          updateCouponPreview();
+        });
+      });
+
+      document.getElementById('genCodeBtn').addEventListener('click', () => {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let s = '';
+        for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)];
+        document.getElementById('cCode').value = `REEL${s}`;
+      });
+
+      document.getElementById('seedLaunchCouponsBtn').addEventListener('click', async () => {
+        if (!currentUser) return;
+        try {
+          const batch = writeBatch(db);
+          [
+            { code: 'FIRST91', value: 91, maxUses: 1000, expiry: '2027-06-30', plan: 'Indie' },
+            { code: 'WELCOME50', value: 50, maxUses: 500, expiry: '2027-12-31', plan: 'All' },
+          ].forEach((c) => {
+            batch.set(doc(db, 'coupons', c.code), {
+              code: c.code,
+              type: 'percent',
+              value: c.value,
+              maxUses: c.maxUses,
+              used: 0,
+              expiry: c.expiry,
+              plan: c.plan,
+              active: true,
+              ownerId: currentUser.uid,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          });
+          await batch.commit();
+          toast('Added FIRST91 (91% off) and WELCOME50 (50% off)');
+        } catch (err) {
+          handleFirestoreError(err, OperationType.WRITE, 'coupons');
+        }
+      });
+
+      document.getElementById('couponForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!currentUser) return;
+        const code = document.getElementById('cCode').value.trim().toUpperCase().replace(/[^A-Z0-9_\-]/g, '');
+        if (code.length < 3) {
+          toast('Coupon code must be at least 3 characters');
+          return;
+        }
+        const type = document.getElementById('cType').value;
+        const rawVal = Number(document.getElementById('cValue').value) || 10;
+        const value = type === 'percent' ? Math.min(99, Math.max(1, rawVal)) : Math.min(10000, Math.max(1, rawVal));
+        const active = document.getElementById('cActive').checked;
+        try {
+          await setDoc(doc(db, 'coupons', code), {
+            code,
+            type,
+            value,
+            maxUses: Math.max(1, Number(document.getElementById('cMaxUses').value) || 100),
+            used: 0,
+            expiry: document.getElementById('cExpiry').value || '2027-06-30',
+            plan: document.getElementById('cPlan').value,
+            active,
+            ownerId: currentUser.uid,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          e.target.reset();
+          document.getElementById('cActive').checked = true;
+          document.getElementById('cValue').value = '50';
+          updateCouponPreview();
+          toast(`Coupon ${code} saved (${active ? 'Active' : 'Paused'})`);
+        } catch (err) { handleFirestoreError(err, OperationType.CREATE, `coupons/${code}`); }
+      });
+      updateCouponPreview();
+
+      function renderCoupons() {
+        const tbody = document.getElementById('couponsTableBody');
+        if (!couponsList.length) {
+          tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text-secondary);">No coupons created yet.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = couponsList.map((c) => `
+          <tr>
+            <td><strong class="mono">${esc(c.code)}</strong></td>
+            <td class="tabular">${c.type === 'percent' ? c.value + '% off' : '₹' + c.value + ' off'}</td>
+            <td>${esc(c.plan)}</td>
+            <td class="tabular">${c.used || 0}/${c.maxUses}</td>
+            <td class="tabular">${esc(c.expiry)}</td>
+            <td><span class="status-text ${c.active ? 'active' : 'paused'}">● ${c.active ? 'Active' : 'Paused'}</span></td>
+            <td class="num" style="white-space:nowrap;">
+              <button type="button" class="btn-secondary btn-sm" data-tog-c="${esc(c.id)}">${c.active ? 'Pause' : 'Activate'}</button>
+              <button type="button" class="btn-danger-ghost" data-del-c="${esc(c.id)}">Delete</button>
+            </td>
+          </tr>`).join('');
+
+        tbody.querySelectorAll('[data-tog-c]').forEach((b) => b.addEventListener('click', async () => {
+          const c = couponsList.find((x) => x.id === b.getAttribute('data-tog-c'));
+          if (!c) return;
+          try { await updateDoc(doc(db, 'coupons', c.id), { active: !c.active, updatedAt: serverTimestamp() }); }
+          catch (err) { handleFirestoreError(err, OperationType.UPDATE, `coupons/${c.id}`); }
+        }));
+        tbody.querySelectorAll('[data-del-c]').forEach((b) => b.addEventListener('click', async () => {
+          const id = b.getAttribute('data-del-c');
+          try { await deleteDoc(doc(db, 'coupons', id)); toast('Coupon deleted'); }
+          catch (err) { handleFirestoreError(err, OperationType.DELETE, `coupons/${id}`); }
+        }));
+      }
+
+      // Notifications (with optional targetMovieId deep-link)
+      function renderNotifMovieOptions() {
+        const sel = document.getElementById('nTargetMovie');
+        if (!sel) return;
+        const prev = sel.value;
+        sel.innerHTML = `<option value="">None (General announcement)</option>` +
+          moviesList.map((m) => `<option value="${esc(m.id)}">${esc(m.title)} (${esc(m.accessType)})</option>`).join('');
+        if (prev && moviesList.some((m) => m.id === prev)) sel.value = prev;
+      }
+
+      function updateNotifPreview() {
+        document.getElementById('prevNotifCat').textContent = document.getElementById('nCategory').value;
+        document.getElementById('prevNotifTitle').textContent = document.getElementById('nTitle').value.trim() || 'Headline preview';
+        document.getElementById('prevNotifBody').textContent = document.getElementById('nBody').value.trim() || 'Message preview appears here.';
+        const mid = document.getElementById('nTargetMovie').value;
+        const el = document.getElementById('prevNotifMovie');
+        if (mid) {
+          const found = moviesList.find((m) => m.id === mid);
+          el.hidden = false;
+          el.textContent = found ? `Watch ${found.title} →` : `Open movie (${mid}) →`;
+        } else {
+          el.hidden = true;
+          el.textContent = '';
+        }
+      }
+
+      ['nCategory', 'nTitle', 'nBody', 'nTargetMovie'].forEach((id) => {
+        document.getElementById(id).addEventListener('input', updateNotifPreview);
+        document.getElementById(id).addEventListener('change', updateNotifPreview);
+      });
+
+      document.getElementById('notifForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!currentUser) return;
+        const targetMovieId = document.getElementById('nTargetMovie').value.trim();
+        try {
+          const payload = {
+            title: document.getElementById('nTitle').value.trim().slice(0, 140),
+            body: document.getElementById('nBody').value.trim().slice(0, 500),
+            category: document.getElementById('nCategory').value,
+            audience: document.getElementById('nAudience').value,
+            published: true,
+            ownerId: currentUser.uid,
+            createdAt: serverTimestamp(),
+          };
+          if (targetMovieId) payload.targetMovieId = targetMovieId;
+          await addDoc(collection(db, 'notifications'), payload);
+          e.target.reset();
+          updateNotifPreview();
+          toast('Broadcast published live to viewer bells');
+        } catch (err) { handleFirestoreError(err, OperationType.CREATE, 'notifications'); }
+      });
+
+      function renderNotifs() {
+        const tbody = document.getElementById('notifsTableBody');
+        if (!notifsList.length) {
+          tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--text-secondary);">No notifications published yet.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = notifsList.map((n) => {
+          const movie = n.targetMovieId ? moviesList.find((m) => m.id === n.targetMovieId) : null;
+          const movieLabel = movie ? esc(movie.title) : n.targetMovieId ? `<span class="mono">${esc(n.targetMovieId)}</span>` : '—';
+          return `
+          <tr>
+            <td><strong>${esc(n.title)}</strong><div style="font-size:0.75rem;color:var(--text-muted);">${esc(n.body)}</div></td>
+            <td>${esc(n.category)}</td>
+            <td>${esc(n.audience)}</td>
+            <td>${movieLabel}</td>
+            <td class="num"><button type="button" class="btn-danger-ghost" data-del-n="${esc(n.id)}">Delete</button></td>
+          </tr>`;
+        }).join('');
+        tbody.querySelectorAll('[data-del-n]').forEach((b) => b.addEventListener('click', async () => {
+          const id = b.getAttribute('data-del-n');
+          try { await deleteDoc(doc(db, 'notifications', id)); toast('Notification deleted'); }
+          catch (err) { handleFirestoreError(err, OperationType.DELETE, `notifications/${id}`); }
+        }));
+      }
+
+      updatePreview();
+    </script>
+  </body>
+</html>

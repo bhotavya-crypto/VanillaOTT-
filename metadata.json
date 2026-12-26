@@ -1,0 +1,6 @@
+{
+  "name": "ReelBase",
+  "description": "Mobile-first OTT streaming platform and Super Admin studio dashboard built with pure HTML5, CSS3, and Vanilla JavaScript for Vercel deployment.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
