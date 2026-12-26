@@ -1186,11 +1186,21 @@
         height: 100%;
         object-fit: contain;
         background: #000;
+        border: 0;
         z-index: 2;
       }
 
       .player-video[hidden] {
         display: none;
+      }
+
+      .player-stage.embed-mode .player-topbar {
+        pointer-events: none;
+        background: linear-gradient(180deg, rgba(11, 12, 15, 0.72) 0%, transparent 100%);
+      }
+
+      .player-stage.embed-mode #closePlayerBtn {
+        pointer-events: auto;
       }
 
       .player-backdrop {
@@ -2736,6 +2746,16 @@
       <div class="modal-dialog player-dialog">
         <div class="player-stage" id="playerStage">
           <video id="realVideoEl" class="player-video" controls playsinline hidden></video>
+          <iframe
+            id="youtubePlayerFrame"
+            class="player-video"
+            src=""
+            title="YouTube video player"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowfullscreen
+            referrerpolicy="strict-origin-when-cross-origin"
+            hidden
+          ></iframe>
           <img id="playerBackdrop" class="player-backdrop" src="" alt="" referrerpolicy="no-referrer" />
           <div id="playerArtFallback" style="position:absolute;inset:0;display:none;"></div>
           <div class="player-vignette" id="playerVignette" aria-hidden="true"></div>
@@ -3272,7 +3292,8 @@
       function startPlayerFlushLoop() {
         stopPlayerFlushLoop();
         playerFlushInterval = setInterval(() => {
-          if (activeMovie && (isPlaying || (!realVideoEl.hidden && !realVideoEl.paused))) {
+          const ytActive = youtubePlayerFrame && !youtubePlayerFrame.hidden;
+          if (activeMovie && (isPlaying || ytActive || (!realVideoEl.hidden && !realVideoEl.paused))) {
             flushTelemetry('playback_30s');
           }
         }, TELEMETRY_FLUSH_MS);
@@ -3291,11 +3312,12 @@
           return;
         }
 
-        // Accumulate native <video> elapsed time if playing
-        if (activeSession && !realVideoEl.hidden && lastVideoTickMs > 0) {
+        // Accumulate native <video> or YouTube iframe elapsed time if active
+        const ytActive = youtubePlayerFrame && !youtubePlayerFrame.hidden;
+        if (activeSession && ((!realVideoEl.hidden) || ytActive) && lastVideoTickMs > 0) {
           const deltaSec = Math.min(60, Math.max(0, (Date.now() - lastVideoTickMs) / 1000));
           activeSession.pendingWatchSec += deltaSec;
-          lastVideoTickMs = realVideoEl.paused ? 0 : Date.now();
+          lastVideoTickMs = ytActive || !realVideoEl.paused ? Date.now() : 0;
         }
 
         const watchDelta = activeSession ? Math.round(activeSession.pendingWatchSec) : 0;
@@ -4260,10 +4282,11 @@
         if (e.target === searchModal) closeSearch();
       });
 
-      // Video Player Modal (supports real MP4 videoUrl + preview stage fallback + gallery stills)
+      // Video Player Modal (supports YouTube embeds + direct MP4 videoUrl + preview stage fallback + gallery stills)
       const playerModal = document.getElementById('playerModal');
       const playerStage = document.getElementById('playerStage');
       const realVideoEl = document.getElementById('realVideoEl');
+      const youtubePlayerFrame = document.getElementById('youtubePlayerFrame');
       const playerBackdrop = document.getElementById('playerBackdrop');
       const playerArtFallback = document.getElementById('playerArtFallback');
       const customControls = document.getElementById('customControls');
@@ -4272,6 +4295,33 @@
       const playerCaptions = document.getElementById('playerCaptions');
       const playerSeek = document.getElementById('playerSeek');
       const playerTime = document.getElementById('playerTime');
+
+      function extractYouTubeId(raw) {
+        const s = String(raw || '').trim();
+        if (!s) return '';
+        let u;
+        try {
+          u = new URL(s);
+        } catch {
+          return '';
+        }
+        const host = u.hostname.replace(/^www\./i, '').toLowerCase();
+        let candidate = '';
+        if (host === 'youtu.be') {
+          candidate = u.pathname.replace(/^\/+/, '').split('/')[0] || '';
+        } else if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtube-nocookie.com') {
+          if (u.pathname === '/watch') {
+            candidate = u.searchParams.get('v') || '';
+          } else if (u.pathname.startsWith('/embed/')) {
+            candidate = u.pathname.slice('/embed/'.length).split('/')[0] || '';
+          } else if (u.pathname.startsWith('/shorts/')) {
+            candidate = u.pathname.slice('/shorts/'.length).split('/')[0] || '';
+          } else if (u.pathname.startsWith('/live/')) {
+            candidate = u.pathname.slice('/live/'.length).split('/')[0] || '';
+          }
+        }
+        return /^[A-Za-z0-9_-]{11}$/.test(candidate) ? candidate : '';
+      }
 
       function openPlayer(movie) {
         if (activeSession) {
@@ -4298,9 +4348,29 @@
           needsSessionCount: true,
         };
 
-        const directMp4Url = safeMediaUrl(movie.videoUrl);
+        const ytId = extractYouTubeId(movie.videoUrl);
+        const directMp4Url = !ytId ? safeMediaUrl(movie.videoUrl) : '';
         const directMp4 = directMp4Url && /^https?:\/\//i.test(directMp4Url) && !directMp4Url.includes('.m3u8');
-        if (directMp4) {
+
+        if (ytId) {
+          realVideoEl.pause();
+          realVideoEl.removeAttribute('src');
+          realVideoEl.hidden = true;
+          youtubePlayerFrame.src = `https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&rel=0&modestbranding=1&playsinline=1`;
+          youtubePlayerFrame.hidden = false;
+          playerStage.classList.add('embed-mode');
+          playerBackdrop.style.display = 'none';
+          playerArtFallback.style.display = 'none';
+          customControls.style.display = 'none';
+          playerCenterPlay.style.display = 'none';
+          playerVignette.style.display = 'none';
+          playerCaptions.hidden = true;
+          lastVideoTickMs = Date.now();
+          startPlayerFlushLoop();
+        } else if (directMp4) {
+          youtubePlayerFrame.src = '';
+          youtubePlayerFrame.hidden = true;
+          playerStage.classList.remove('embed-mode');
           realVideoEl.src = directMp4Url;
           realVideoEl.hidden = false;
           playerBackdrop.style.display = 'none';
@@ -4312,6 +4382,9 @@
           realVideoEl.play().catch(() => {});
           startPlayerFlushLoop();
         } else {
+          youtubePlayerFrame.src = '';
+          youtubePlayerFrame.hidden = true;
+          playerStage.classList.remove('embed-mode');
           realVideoEl.pause();
           realVideoEl.removeAttribute('src');
           realVideoEl.hidden = true;
@@ -4361,7 +4434,7 @@
           galEl.querySelectorAll('[data-gal-src]').forEach((b) => {
             b.addEventListener('click', () => {
               const chosen = safeMediaUrl(b.getAttribute('data-gal-src'));
-              if (!directMp4 && chosen) {
+              if (!directMp4 && !ytId && chosen) {
                 playerBackdrop.src = chosen;
                 playerBackdrop.style.display = 'block';
                 playerArtFallback.style.display = 'none';
@@ -4390,17 +4463,24 @@
 
       async function closePlayer() {
         stopPlayerFlushLoop();
-        if (activeSession && !realVideoEl.hidden && lastVideoTickMs > 0) {
+        const ytActive = youtubePlayerFrame && !youtubePlayerFrame.hidden;
+        if (activeSession && ((!realVideoEl.hidden) || ytActive) && lastVideoTickMs > 0) {
           const deltaSec = Math.min(60, Math.max(0, (Date.now() - lastVideoTickMs) / 1000));
           activeSession.pendingWatchSec += deltaSec;
           activeSession.sessionTotalWatchSec += deltaSec;
-          playTime = realVideoEl.currentTime || playTime;
+          if (!realVideoEl.hidden) playTime = realVideoEl.currentTime || playTime;
+          else playTime = Math.min(activeSession.durationSec || 5400, playTime + deltaSec);
           lastVideoTickMs = 0;
         }
 
         setPlaying(false, true);
         realVideoEl.pause();
         realVideoEl.removeAttribute('src');
+        if (youtubePlayerFrame) {
+          youtubePlayerFrame.src = '';
+          youtubePlayerFrame.hidden = true;
+        }
+        playerStage.classList.remove('embed-mode');
 
         if (activeMovie && activeSession) {
           const total = activeSession.durationSec || activeMovie.durationSec || 5400;

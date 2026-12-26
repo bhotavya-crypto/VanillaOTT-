@@ -205,6 +205,19 @@
       .price-strike { color: var(--text-muted); text-decoration: line-through; margin-right: 6px; font-weight: 400; }
       .price-final { font-family: var(--font-display); font-size: 1.125rem; font-weight: 700; color: var(--green); }
 
+      .source-toggle { display: inline-flex; gap: 6px; padding: 4px; border-radius: var(--radius-sm); background: var(--bg-canvas); border: 1px solid var(--border-strong); margin-bottom: 10px; }
+      .source-tab { height: 32px; padding: 0 12px; border-radius: 5px; font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); transition: background-color 140ms var(--ease), color 140ms var(--ease); }
+      .source-tab:hover { color: var(--text-primary); }
+      .source-tab.active { background: var(--accent); color: #fff; }
+      .yt-preview-box { margin-top: 10px; border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--border-strong); background: #000; aspect-ratio: 16 / 9; }
+      .yt-preview-box iframe { width: 100%; height: 100%; border: 0; display: block; }
+      .yt-meta-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 8px; font-size: 0.75rem; }
+      .yt-status-ok { color: var(--green); font-weight: 500; }
+      .yt-status-err { color: var(--red); font-weight: 500; }
+      .source-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 0.6875rem; font-weight: 600; padding: 1px 6px; border-radius: 4px; }
+      .source-badge.yt { color: #ff8c94; background: rgba(209,52,62,0.14); border: 1px solid rgba(209,52,62,0.35); }
+      .source-badge.mp4 { color: #7dd3fc; background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.32); }
+
       .toast-region { position: fixed; right: 20px; bottom: 20px; z-index: 90; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
       .toast { padding: 10px 16px; border-radius: var(--radius-sm); background: var(--text-primary); color: var(--bg-canvas); font-size: 0.8125rem; font-weight: 600; box-shadow: 0 12px 28px rgba(0,0,0,0.45); }
       .status-text.banned { color: #ff6b74; }
@@ -435,8 +448,20 @@
                 </div>
 
                 <div class="field" style="margin-top:14px;">
-                  <label for="mVideoUrl">Video Stream URL (MP4 / HLS .m3u8)</label>
+                  <label for="mVideoUrl" id="mVideoUrlLabel">Video Source (MP4 / Direct Stream or YouTube URL)</label>
+                  <div class="source-toggle" role="tablist" aria-label="Video source type">
+                    <button type="button" class="source-tab active" data-video-source="mp4" role="tab" aria-selected="true">MP4 / Direct Stream</button>
+                    <button type="button" class="source-tab" data-video-source="youtube" role="tab" aria-selected="false">YouTube URL</button>
+                  </div>
                   <input type="url" id="mVideoUrl" class="input mono" maxlength="2048" placeholder="https://cdn.example.com/movie.mp4" />
+                  <span class="field-hint" id="mVideoUrlHint">Supports direct HTTPS MP4 or HLS (.m3u8) links. Paste any YouTube link to auto-switch.</span>
+                  <div class="yt-meta-bar" id="ytMetaBar" hidden>
+                    <span id="ytStatusText" class="yt-status-ok"></span>
+                    <button type="button" class="btn-secondary btn-sm" id="useYtThumbBtn" hidden>Use YouTube Thumbnail</button>
+                  </div>
+                  <div class="yt-preview-box" id="ytPreviewBox" hidden>
+                    <iframe id="ytPreviewFrame" src="" title="YouTube preview" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+                  </div>
                 </div>
 
                 <label class="checkbox-row" style="margin-top:16px;">
@@ -1107,17 +1132,119 @@
         });
       }
 
+      let videoSourceMode = 'mp4';
+
+      function extractYouTubeId(raw) {
+        const s = String(raw || '').trim();
+        if (!s) return '';
+        let u;
+        try {
+          u = new URL(s);
+        } catch {
+          return '';
+        }
+        const host = u.hostname.replace(/^www\./i, '').toLowerCase();
+        let candidate = '';
+        if (host === 'youtu.be') {
+          candidate = u.pathname.replace(/^\/+/, '').split('/')[0] || '';
+        } else if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtube-nocookie.com') {
+          if (u.pathname === '/watch') {
+            candidate = u.searchParams.get('v') || '';
+          } else if (u.pathname.startsWith('/embed/')) {
+            candidate = u.pathname.slice('/embed/'.length).split('/')[0] || '';
+          } else if (u.pathname.startsWith('/shorts/')) {
+            candidate = u.pathname.slice('/shorts/'.length).split('/')[0] || '';
+          } else if (u.pathname.startsWith('/live/')) {
+            candidate = u.pathname.slice('/live/'.length).split('/')[0] || '';
+          }
+        }
+        return /^[A-Za-z0-9_-]{11}$/.test(candidate) ? candidate : '';
+      }
+
+      function setVideoSourceMode(mode) {
+        videoSourceMode = mode === 'youtube' ? 'youtube' : 'mp4';
+        document.querySelectorAll('[data-video-source]').forEach((btn) => {
+          const active = btn.getAttribute('data-video-source') === videoSourceMode;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-selected', String(active));
+        });
+        const input = document.getElementById('mVideoUrl');
+        const hint = document.getElementById('mVideoUrlHint');
+        if (videoSourceMode === 'youtube') {
+          input.placeholder = 'https://www.youtube.com/watch?v=... or https://youtu.be/...';
+          hint.textContent = 'Supports standard YouTube watch, youtu.be, Shorts, Live, and embed URLs.';
+        } else {
+          input.placeholder = 'https://cdn.example.com/movie.mp4';
+          hint.textContent = 'Supports direct HTTPS MP4 or HLS (.m3u8) links. Paste any YouTube link to auto-switch.';
+        }
+        updateYouTubePreview();
+      }
+
+      function updateYouTubePreview() {
+        const raw = document.getElementById('mVideoUrl').value.trim();
+        const ytId = extractYouTubeId(raw);
+        const metaBar = document.getElementById('ytMetaBar');
+        const statusText = document.getElementById('ytStatusText');
+        const thumbBtn = document.getElementById('useYtThumbBtn');
+        const previewBox = document.getElementById('ytPreviewBox');
+        const previewFrame = document.getElementById('ytPreviewFrame');
+
+        if (ytId) {
+          metaBar.hidden = false;
+          statusText.className = 'yt-status-ok';
+          statusText.textContent = `Valid YouTube ID: ${ytId}`;
+          thumbBtn.hidden = false;
+          thumbBtn.dataset.ytId = ytId;
+          previewBox.hidden = false;
+          const nextSrc = `https://www.youtube-nocookie.com/embed/${ytId}?rel=0&modestbranding=1`;
+          if (previewFrame.dataset.ytId !== ytId) {
+            previewFrame.src = nextSrc;
+            previewFrame.dataset.ytId = ytId;
+          }
+        } else if (videoSourceMode === 'youtube' && raw) {
+          metaBar.hidden = false;
+          statusText.className = 'yt-status-err';
+          statusText.textContent = 'Invalid YouTube URL. Use youtube.com/watch?v=..., youtu.be/..., or /embed/...';
+          thumbBtn.hidden = true;
+          previewBox.hidden = true;
+          previewFrame.src = '';
+          previewFrame.dataset.ytId = '';
+        } else {
+          metaBar.hidden = true;
+          thumbBtn.hidden = true;
+          previewBox.hidden = true;
+          previewFrame.src = '';
+          previewFrame.dataset.ytId = '';
+        }
+      }
+
+      document.querySelectorAll('[data-video-source]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          setVideoSourceMode(btn.getAttribute('data-video-source'));
+          updatePreview();
+        });
+      });
+
+      document.getElementById('useYtThumbBtn').addEventListener('click', () => {
+        const ytId = document.getElementById('useYtThumbBtn').dataset.ytId;
+        if (!ytId) return;
+        document.getElementById('mPosterUrl').value = `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`;
+        updatePreview();
+        toast('YouTube thumbnail added to Poster URL');
+      });
+
       function updatePreview() {
         const title = document.getElementById('mTitle').value.trim() || 'Untitled Film';
         const lang = document.getElementById('mLanguage').value;
         const genre = document.getElementById('mGenre').value;
-        const year = document.getElementById('mYear').value || '2026';
+        const year = document.getElementById('mYear').value || 2026;
         const dur = document.getElementById('mDuration').value.trim() || '1h 52m';
         const access = document.getElementById('mAccess').value;
         const accent = document.getElementById('mAccent').value;
         const poster = document.getElementById('mPosterUrl').value.trim();
         const desc = document.getElementById('mDescription').value.trim();
         const vid = document.getElementById('mVideoUrl').value.trim();
+        const ytId = extractYouTubeId(vid);
 
         document.getElementById('previewTitle').textContent = title;
         const acc = document.getElementById('previewAccess');
@@ -1126,7 +1253,11 @@
         document.getElementById('previewMeta').textContent = `${lang} · ${genre} · ${year} · ${dur}`;
         document.getElementById('previewSynopsis').textContent = desc || 'Movie description appears on the hero banner and inside the player modal.';
         document.getElementById('previewGalleryCount').textContent = String(getGalleryUrls().length);
-        document.getElementById('previewStream').textContent = vid ? (vid.includes('.m3u8') ? 'HLS stream' : 'Direct video URL') : 'Preview stage';
+        document.getElementById('previewStream').textContent = ytId
+          ? `YouTube (${ytId})`
+          : vid
+            ? (vid.includes('.m3u8') ? 'HLS stream' : 'MP4 / Direct stream')
+            : 'Preview stage';
         document.getElementById('previewHero').textContent = document.getElementById('mFeatured').checked ? 'Featured in Hero' : 'Standard row';
 
         document.getElementById('moviePreviewCard').style.background = `linear-gradient(155deg, ${accent} 0%, #0d0f14 78%)`;
@@ -1135,7 +1266,17 @@
         else pImg.style.display = 'none';
       }
 
-      ['mTitle', 'mLanguage', 'mGenre', 'mYear', 'mDuration', 'mAccess', 'mAccent', 'mPosterUrl', 'mDescription', 'mVideoUrl', 'mFeatured'].forEach((id) => {
+      document.getElementById('mVideoUrl').addEventListener('input', () => {
+        const val = document.getElementById('mVideoUrl').value.trim();
+        if (extractYouTubeId(val) && videoSourceMode !== 'youtube') {
+          setVideoSourceMode('youtube');
+        } else {
+          updateYouTubePreview();
+        }
+        updatePreview();
+      });
+
+      ['mTitle', 'mLanguage', 'mGenre', 'mYear', 'mDuration', 'mAccess', 'mAccent', 'mPosterUrl', 'mDescription', 'mFeatured'].forEach((id) => {
         document.getElementById(id).addEventListener('input', updatePreview);
         document.getElementById(id).addEventListener('change', updatePreview);
       });
@@ -1147,6 +1288,7 @@
         document.getElementById('editBanner').hidden = true;
         document.getElementById('movieFormTitle').textContent = 'Add New Movie';
         document.getElementById('submitMovieBtn').textContent = 'Publish Movie';
+        setVideoSourceMode('mp4');
         renderGalleryThumbs();
         updatePreview();
       }
@@ -1167,6 +1309,7 @@
         document.getElementById('mGalleryUrls').value = (m.gallery || []).join(', ');
         document.getElementById('mVideoUrl').value = m.videoUrl || '';
         document.getElementById('mFeatured').checked = Boolean(m.featured);
+        setVideoSourceMode(extractYouTubeId(m.videoUrl) ? 'youtube' : 'mp4');
         document.getElementById('editBanner').hidden = false;
         document.getElementById('editingMovieName').textContent = m.title;
         document.getElementById('movieFormTitle').textContent = 'Edit Movie';
@@ -1182,7 +1325,18 @@
         const title = document.getElementById('mTitle').value.trim().slice(0, 160);
         const description = document.getElementById('mDescription').value.trim().slice(0, 2000);
         const duration = document.getElementById('mDuration').value.trim().slice(0, 40) || '1h 45m';
+        const rawVideoUrl = document.getElementById('mVideoUrl').value.trim().slice(0, 2048);
         if (!title || !description) return;
+
+        let finalVideoUrl = rawVideoUrl;
+        const ytId = extractYouTubeId(rawVideoUrl);
+        if (videoSourceMode === 'youtube' && rawVideoUrl && !ytId) {
+          toast('Enter a valid YouTube video URL (watch, youtu.be, Shorts, or embed).');
+          return;
+        }
+        if (ytId) {
+          finalVideoUrl = `https://www.youtube.com/watch?v=${ytId}`;
+        }
 
         const payload = {
           title,
@@ -1194,7 +1348,7 @@
           genre: document.getElementById('mGenre').value,
           posterUrl: document.getElementById('mPosterUrl').value.trim().slice(0, 2048),
           gallery: getGalleryUrls(),
-          videoUrl: document.getElementById('mVideoUrl').value.trim().slice(0, 2048),
+          videoUrl: finalVideoUrl,
           accessType: document.getElementById('mAccess').value,
           featured: document.getElementById('mFeatured').checked,
           artKey: 'moon',
@@ -1242,8 +1396,14 @@
         tbody.innerHTML = list.map((m) => {
           const isFree = m.accessType === 'Free';
           const thumbUrl = safeMediaUrl(m.posterUrl);
+          const isYt = Boolean(extractYouTubeId(m.videoUrl));
+          const sourceLabel = isYt
+            ? '<span class="source-badge yt">YouTube</span>'
+            : m.videoUrl
+              ? '<span class="source-badge mp4">MP4 Stream</span>'
+              : 'Preview';
           return `<tr>
-            <td><div class="movie-cell"><div class="row-thumb">${thumbUrl ? `<img src="${esc(thumbUrl)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()" />` : 'IMG'}</div><div><strong>${esc(m.title)}</strong><div style="font-size:0.75rem;color:var(--text-muted);">${(m.gallery || []).length} stills · ${m.videoUrl ? 'Stream URL' : 'Preview'}</div></div></div></td>
+            <td><div class="movie-cell"><div class="row-thumb">${thumbUrl ? `<img src="${esc(thumbUrl)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()" />` : 'IMG'}</div><div><strong>${esc(m.title)}</strong><div style="font-size:0.75rem;color:var(--text-muted);display:flex;align-items:center;gap:6px;margin-top:2px;">${(m.gallery || []).length} stills · ${sourceLabel}</div></div></div></td>
             <td>${esc(m.language)}</td>
             <td>${esc(m.genre)}</td>
             <td class="tabular">${esc(m.releaseYear)} · ${esc(m.duration)}</td>
