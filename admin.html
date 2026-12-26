@@ -229,6 +229,17 @@
       .history-modal { width: 100%; max-width: 720px; max-height: 85vh; display: flex; flex-direction: column; background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: var(--radius-md); overflow: hidden; }
       .history-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--border-subtle); }
       .history-modal-body { padding: 16px 20px; overflow-y: auto; }
+      .btn-danger-solid { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: var(--radius-sm); background: #c53030; border: 1px solid #e53e3e; color: #fff; font-size: 0.875rem; font-weight: 600; transition: background-color 140ms var(--ease); }
+      .btn-danger-solid:hover { background: #dc2626; }
+      .btn-danger-solid:disabled { opacity: 0.55; cursor: not-allowed; }
+      .btn-danger-outline { display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 32px; padding: 0 10px; border-radius: var(--radius-sm); background: rgba(209,52,62,0.12); border: 1px solid rgba(209,52,62,0.45); color: #ff8c94; font-size: 0.75rem; font-weight: 600; transition: background-color 140ms var(--ease), color 140ms var(--ease); }
+      .btn-danger-outline:hover { background: rgba(209,52,62,0.28); color: #fff; }
+      .btn-danger-outline:disabled { opacity: 0.5; cursor: not-allowed; }
+      .row-check { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; vertical-align: middle; }
+      .confirm-modal { width: 100%; max-width: 440px; background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: var(--radius-md); overflow: hidden; }
+      .confirm-modal-body { padding: 18px 20px; font-size: 0.875rem; color: var(--text-secondary); line-height: 1.55; }
+      .confirm-modal-body strong { color: var(--text-primary); }
+      .confirm-modal-actions { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--border-subtle); }
       .hide-xs { display: none; }
       @media (min-width: 560px) { .hide-xs { display: inline-flex; } }
     </style>
@@ -472,6 +483,7 @@
                 <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:20px;">
                   <button type="submit" class="btn-primary" id="submitMovieBtn">Publish Movie</button>
                   <button type="button" class="btn-secondary" id="resetMovieFormBtn">Clear Form</button>
+                  <button type="button" class="btn-danger-solid" id="deleteEditingMovieBtn" hidden style="margin-left:auto;">Delete Movie</button>
                 </div>
               </form>
 
@@ -520,12 +532,14 @@
                     <option value="Free">Free</option>
                     <option value="Premium">Premium</option>
                   </select>
+                  <button type="button" class="btn-danger-outline" id="deleteSelectedMoviesBtn" hidden style="height:36px;padding:0 12px;">Delete Selected (0)</button>
                 </div>
               </div>
               <div class="table-scroll">
                 <table>
                   <thead>
                     <tr>
+                      <th style="width:36px;"><input type="checkbox" class="row-check" id="selectAllMoviesCheck" aria-label="Select all movies" /></th>
                       <th>Movie</th>
                       <th>Language</th>
                       <th>Genre</th>
@@ -755,6 +769,23 @@
               <tbody id="historyModalBody"></tbody>
             </table>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Delete Movie Confirmation Modal -->
+    <div class="modal-backdrop" id="deleteMovieModal" hidden role="dialog" aria-modal="true" aria-labelledby="deleteMovieModalTitle">
+      <div class="confirm-modal">
+        <div class="history-modal-head">
+          <h2 class="panel-title" id="deleteMovieModalTitle">Delete Movie?</h2>
+          <button type="button" class="btn-secondary btn-sm" id="closeDeleteModalBtn">Close</button>
+        </div>
+        <div class="confirm-modal-body" id="deleteMovieModalBody">
+          This action permanently deletes the selected movie from Firestore and removes it from the live homepage.
+        </div>
+        <div class="confirm-modal-actions">
+          <button type="button" class="btn-secondary" id="cancelDeleteMovieBtn">Cancel</button>
+          <button type="button" class="btn-danger-solid" id="confirmDeleteMovieBtn">Delete Permanently</button>
         </div>
       </div>
     </div>
@@ -1282,10 +1313,14 @@
       });
       document.getElementById('mGalleryUrls').addEventListener('input', () => { renderGalleryThumbs(); updatePreview(); });
 
+      let selectedMovieIds = new Set();
+      let pendingDeleteIds = [];
+
       function resetForm() {
         editingMovieId = null;
         document.getElementById('uploadMovieForm').reset();
         document.getElementById('editBanner').hidden = true;
+        document.getElementById('deleteEditingMovieBtn').hidden = true;
         document.getElementById('movieFormTitle').textContent = 'Add New Movie';
         document.getElementById('submitMovieBtn').textContent = 'Publish Movie';
         setVideoSourceMode('mp4');
@@ -1311,6 +1346,7 @@
         document.getElementById('mFeatured').checked = Boolean(m.featured);
         setVideoSourceMode(extractYouTubeId(m.videoUrl) ? 'youtube' : 'mp4');
         document.getElementById('editBanner').hidden = false;
+        document.getElementById('deleteEditingMovieBtn').hidden = false;
         document.getElementById('editingMovieName').textContent = m.title;
         document.getElementById('movieFormTitle').textContent = 'Edit Movie';
         document.getElementById('submitMovieBtn').textContent = 'Update Movie';
@@ -1375,6 +1411,106 @@
         }
       });
 
+      function openDeleteMoviesModal(ids) {
+        const cleanIds = Array.from(new Set(ids)).filter(Boolean);
+        if (!cleanIds.length) return;
+        pendingDeleteIds = cleanIds;
+        const modal = document.getElementById('deleteMovieModal');
+        const titleEl = document.getElementById('deleteMovieModalTitle');
+        const bodyEl = document.getElementById('deleteMovieModalBody');
+        if (cleanIds.length === 1) {
+          const m = moviesList.find((x) => x.id === cleanIds[0]);
+          const name = m ? m.title : cleanIds[0];
+          titleEl.textContent = 'Delete Movie?';
+          bodyEl.innerHTML = `Are you sure you want to permanently delete <strong>${esc(name)}</strong>? It will be removed immediately from Firestore and the live homepage.`;
+        } else {
+          titleEl.textContent = `Delete ${cleanIds.length} Movies?`;
+          bodyEl.innerHTML = `Are you sure you want to permanently delete <strong>${cleanIds.length} selected movies</strong>? This action cannot be undone.`;
+        }
+        modal.hidden = false;
+      }
+
+      function closeDeleteMoviesModal() {
+        pendingDeleteIds = [];
+        document.getElementById('deleteMovieModal').hidden = true;
+      }
+
+      document.getElementById('closeDeleteModalBtn').addEventListener('click', closeDeleteMoviesModal);
+      document.getElementById('cancelDeleteMovieBtn').addEventListener('click', closeDeleteMoviesModal);
+      document.getElementById('deleteMovieModal').addEventListener('click', (e) => {
+        if (e.target.id === 'deleteMovieModal') closeDeleteMoviesModal();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !document.getElementById('deleteMovieModal').hidden) {
+          closeDeleteMoviesModal();
+        }
+      });
+
+      document.getElementById('confirmDeleteMovieBtn').addEventListener('click', async () => {
+        if (!currentUser || !pendingDeleteIds.length) return;
+        const btn = document.getElementById('confirmDeleteMovieBtn');
+        btn.disabled = true;
+        btn.textContent = 'Deleting...';
+        const idsToDelete = [...pendingDeleteIds];
+        try {
+          if (idsToDelete.length === 1) {
+            await deleteDoc(doc(db, 'movies', idsToDelete[0]));
+          } else {
+            const batch = writeBatch(db);
+            idsToDelete.forEach((id) => batch.delete(doc(db, 'movies', id)));
+            await batch.commit();
+          }
+          idsToDelete.forEach((id) => {
+            selectedMovieIds.delete(id);
+            if (editingMovieId === id) resetForm();
+          });
+          syncBulkDeleteUI();
+          closeDeleteMoviesModal();
+          toast(idsToDelete.length === 1 ? 'Movie deleted permanently' : `Deleted ${idsToDelete.length} movies permanently`);
+        } catch (err) {
+          handleFirestoreError(err, OperationType.DELETE, 'movies');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Delete Permanently';
+        }
+      });
+
+      document.getElementById('deleteEditingMovieBtn').addEventListener('click', () => {
+        if (editingMovieId) openDeleteMoviesModal([editingMovieId]);
+      });
+
+      document.getElementById('deleteSelectedMoviesBtn').addEventListener('click', () => {
+        openDeleteMoviesModal(Array.from(selectedMovieIds));
+      });
+
+      function syncBulkDeleteUI(visibleIds = null) {
+        const validSet = new Set(moviesList.map((m) => m.id));
+        selectedMovieIds.forEach((id) => { if (!validSet.has(id)) selectedMovieIds.delete(id); });
+        const delBtn = document.getElementById('deleteSelectedMoviesBtn');
+        const count = selectedMovieIds.size;
+        delBtn.hidden = count === 0;
+        delBtn.textContent = `Delete Selected (${count})`;
+        const allCheck = document.getElementById('selectAllMoviesCheck');
+        if (visibleIds && visibleIds.length > 0) {
+          allCheck.checked = visibleIds.every((id) => selectedMovieIds.has(id));
+          allCheck.indeterminate = !allCheck.checked && visibleIds.some((id) => selectedMovieIds.has(id));
+        } else {
+          allCheck.checked = false;
+          allCheck.indeterminate = false;
+        }
+      }
+
+      document.getElementById('selectAllMoviesCheck').addEventListener('change', (e) => {
+        const checks = document.querySelectorAll('#catalogTableBody .movie-row-check');
+        checks.forEach((ch) => {
+          ch.checked = e.target.checked;
+          const id = ch.getAttribute('data-check-id');
+          if (e.target.checked) selectedMovieIds.add(id);
+          else selectedMovieIds.delete(id);
+        });
+        syncBulkDeleteUI(Array.from(checks).map((ch) => ch.getAttribute('data-check-id')));
+      });
+
       function renderCatalogTable() {
         const q = document.getElementById('movieSearchInput').value.trim().toLowerCase();
         const gf = document.getElementById('movieGenreFilter').value;
@@ -1389,10 +1525,12 @@
         document.getElementById('catalogCountSub').textContent = `${moviesList.length} movies in Firestore`;
         const tbody = document.getElementById('catalogTableBody');
         if (!list.length) {
-          tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:28px;color:var(--text-secondary);">No movies uploaded yet. Use the Upload Movie form above to publish your first release.</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:28px;color:var(--text-secondary);">No movies uploaded yet. Use the Upload Movie form above to publish your first release.</td></tr>`;
+          syncBulkDeleteUI([]);
           return;
         }
 
+        const visibleIds = list.map((m) => m.id);
         tbody.innerHTML = list.map((m) => {
           const isFree = m.accessType === 'Free';
           const thumbUrl = safeMediaUrl(m.posterUrl);
@@ -1402,7 +1540,9 @@
             : m.videoUrl
               ? '<span class="source-badge mp4">MP4 Stream</span>'
               : 'Preview';
+          const checked = selectedMovieIds.has(m.id) ? 'checked' : '';
           return `<tr>
+            <td><input type="checkbox" class="row-check movie-row-check" data-check-id="${esc(m.id)}" ${checked} aria-label="Select ${esc(m.title)}" /></td>
             <td><div class="movie-cell"><div class="row-thumb">${thumbUrl ? `<img src="${esc(thumbUrl)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()" />` : 'IMG'}</div><div><strong>${esc(m.title)}</strong><div style="font-size:0.75rem;color:var(--text-muted);display:flex;align-items:center;gap:6px;margin-top:2px;">${(m.gallery || []).length} stills · ${sourceLabel}</div></div></div></td>
             <td>${esc(m.language)}</td>
             <td>${esc(m.genre)}</td>
@@ -1412,11 +1552,17 @@
             <td class="num" style="white-space:nowrap;">
               <button type="button" class="btn-secondary btn-sm" data-edit="${esc(m.id)}">Edit</button>
               <button type="button" class="btn-secondary btn-sm" data-acc="${esc(m.id)}">${isFree ? 'Make Premium' : 'Make Free'}</button>
-              <button type="button" class="btn-danger-ghost" data-del="${esc(m.id)}">Delete</button>
+              <button type="button" class="btn-danger-outline" data-del="${esc(m.id)}">Delete</button>
             </td>
           </tr>`;
         }).join('');
 
+        tbody.querySelectorAll('.movie-row-check').forEach((ch) => ch.addEventListener('change', () => {
+          const id = ch.getAttribute('data-check-id');
+          if (ch.checked) selectedMovieIds.add(id);
+          else selectedMovieIds.delete(id);
+          syncBulkDeleteUI(visibleIds);
+        }));
         tbody.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => {
           const m = moviesList.find((x) => x.id === b.getAttribute('data-edit'));
           if (m) startEdit(m);
@@ -1437,14 +1583,11 @@
             toast(`Updated hero status for ${m.title}`);
           } catch (err) { handleFirestoreError(err, OperationType.UPDATE, `movies/${m.id}`); }
         }));
-        tbody.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
-          const id = b.getAttribute('data-del');
-          try {
-            await deleteDoc(doc(db, 'movies', id));
-            if (editingMovieId === id) resetForm();
-            toast('Movie deleted');
-          } catch (err) { handleFirestoreError(err, OperationType.DELETE, `movies/${id}`); }
+        tbody.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => {
+          openDeleteMoviesModal([b.getAttribute('data-del')]);
         }));
+
+        syncBulkDeleteUI(visibleIds);
       }
 
       ['movieSearchInput', 'movieGenreFilter', 'movieAccessFilter'].forEach((id) => {
