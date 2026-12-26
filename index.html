@@ -2183,6 +2183,71 @@
         font-weight: 600;
         color: var(--text-primary);
         line-height: 1.45;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+      }
+
+      .address-card-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 6px;
+      }
+
+      .address-lines {
+        font-size: 0.875rem;
+        font-weight: 500;
+        color: var(--text-primary);
+        line-height: 1.55;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+      }
+
+      .footer-address {
+        font-size: 0.8125rem;
+        line-height: 1.55;
+        color: var(--text-secondary);
+        overflow-wrap: anywhere;
+        word-break: break-word;
+      }
+
+      .copy-address-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 10px;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--border-strong);
+        background: var(--bg-surface);
+        color: var(--text-primary);
+        font-family: var(--font-body);
+        font-size: 0.75rem;
+        font-weight: 600;
+        line-height: 1.2;
+        cursor: pointer;
+        transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        white-space: nowrap;
+      }
+
+      .copy-address-btn:hover {
+        background: rgba(255, 255, 255, 0.08);
+        border-color: var(--text-secondary);
+      }
+
+      .copy-address-btn.copied {
+        border-color: rgba(46, 182, 125, 0.55);
+        background: rgba(46, 182, 125, 0.14);
+        color: #6ee7b7;
+      }
+
+      .policy-address-box {
+        margin-top: 12px;
+        padding: 14px;
+        background: var(--bg-canvas);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-md);
       }
 
       .inquiry-form {
@@ -2299,6 +2364,7 @@
         color: var(--text-secondary);
         text-align: left;
         transition: color 0.15s ease;
+        overflow-wrap: anywhere;
       }
 
       .footer-list a:hover,
@@ -2670,16 +2736,27 @@
         <div>
           <div class="footer-col-title">Customer Support</div>
           <ul class="footer-list" style="line-height:1.55;">
-            <li><a href="mailto:bhotavya@gmail.com">bhotavya@gmail.com</a></li>
-            <li><a href="tel:+916377121998">+91 6377121998</a></li>
+            <li><a href="mailto:bhotavya@gmail.com" data-contact="email">bhotavya@gmail.com</a></li>
+            <li><a href="tel:+916377121998" data-contact="phone">+91 6377121998</a></li>
             <li><span>Mon–Sat · 10:00 AM – 7:00 PM IST</span></li>
-            <li><span>Bandra Kurla Complex, Mumbai, MH 400051, India</span></li>
+            <li class="footer-address">
+              Hotavya Bhatt (Individual Creator / Proprietor)<br />
+              Street No. 5, Pragati Nagar<br />
+              Banswara, Rajasthan - 327001<br />
+              India
+            </li>
+            <li style="padding-top:4px;">
+              <button type="button" class="copy-address-btn" data-copy-address aria-label="Copy business address">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                <span>Copy Address</span>
+              </button>
+            </li>
           </ul>
         </div>
       </div>
 
       <div class="footer-bottom">
-        <div>© 2026 ReelBase Digital Entertainment Pvt. Ltd. All rights reserved.</div>
+        <div>© 2026 ReelBase · Hotavya Bhatt (Individual Creator / Proprietor). All rights reserved.</div>
         <div>Payments secured by Razorpay · UPI · Cards · NetBanking</div>
       </div>
     </footer>
@@ -5140,13 +5217,42 @@
       const policyModalTitle = document.getElementById('policyModalTitle');
       const policyModalBody = document.getElementById('policyModalBody');
 
+      const BUSINESS_ADDRESS_TEXT = [
+        'Hotavya Bhatt (Individual Creator / Proprietor)',
+        'Street No. 5, Pragati Nagar',
+        'Banswara, Rajasthan - 327001',
+        'India',
+      ].join('\n');
+
+      const COPY_ADDRESS_ICON =
+        '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
+
+      const BUSINESS_ADDRESS_LINES_HTML = `
+        Hotavya Bhatt (Individual Creator / Proprietor)<br />
+        Street No. 5, Pragati Nagar<br />
+        Banswara, Rajasthan - 327001<br />
+        India
+      `;
+
+      const POLICY_ADDRESS_BOX_HTML = `
+        <div class="policy-address-box">
+          <div class="address-card-head">
+            <div class="contact-label" style="margin-bottom:0;">Registered Business Address</div>
+            <button type="button" class="copy-address-btn" data-copy-address aria-label="Copy business address">
+              ${COPY_ADDRESS_ICON}<span>Copy Address</span>
+            </button>
+          </div>
+          <div class="address-lines">${BUSINESS_ADDRESS_LINES_HTML}</div>
+        </div>
+      `;
+
       const POLICY_CONTENT = {
         about: {
           title: 'About Us',
           html: `
-            <div class="policy-updated">ReelBase Digital Entertainment Pvt. Ltd. · Mumbai, India</div>
+            <div class="policy-updated">Hotavya Bhatt (Individual Creator / Proprietor) · Banswara, Rajasthan, India</div>
             <h3>Who We Are</h3>
-            <p><strong>ReelBase</strong> is an Indian digital OTT (Over-The-Top) video streaming platform dedicated to making original web series, short films, and regional entertainment accessible and affordable for viewers across India.</p>
+            <p><strong>ReelBase</strong> is an Indian digital OTT (Over-The-Top) video streaming platform operated by <strong>Hotavya Bhatt (Individual Creator / Proprietor)</strong>, dedicated to making original web series, short films, and regional entertainment accessible and affordable for viewers across India.</p>
             <h3>Our Mission</h3>
             <p>We partner with independent filmmakers, emerging writers, and regional storytellers to deliver ad-free, high-definition entertainment without expensive multi-tier bundles.</p>
             <h3>What We Offer</h3>
@@ -5158,25 +5264,32 @@
             </ul>
             <h3>Quality &amp; Accessibility</h3>
             <p>ReelBase is engineered for fast, reliable playback across 3G/4G/5G mobile networks and broadband connections, with clear billing in Indian Rupees (INR) powered by Razorpay.</p>
+            <h3>Business &amp; Operator Details</h3>
+            ${POLICY_ADDRESS_BOX_HTML}
           `,
         },
         contact: {
           title: 'Contact Us',
           html: `
-            <div class="policy-updated">Customer Support &amp; Grievance Desk · India</div>
+            <div class="policy-updated">Customer Support &amp; Grievance Desk · Banswara, Rajasthan, India</div>
             <p>We are here to assist you with subscription billing, account access, technical playback support, and feedback.</p>
             <div class="contact-grid">
               <div class="contact-card">
                 <div class="contact-label">Customer Support Email</div>
-                <div class="contact-val"><a href="mailto:bhotavya@gmail.com">bhotavya@gmail.com</a></div>
+                <div class="contact-val"><a href="mailto:bhotavya@gmail.com" data-contact="email">bhotavya@gmail.com</a></div>
               </div>
               <div class="contact-card">
                 <div class="contact-label">Support Phone (10 AM – 7 PM IST)</div>
-                <div class="contact-val"><a href="tel:+916377121998">+91 6377121998</a></div>
+                <div class="contact-val"><a href="tel:+916377121998" data-contact="phone">+91 6377121998</a></div>
               </div>
               <div class="contact-card full">
-                <div class="contact-label">Registered Business Address</div>
-                <div class="contact-val">ReelBase Digital Entertainment Pvt. Ltd., 402, Trade Centre, Bandra Kurla Complex (BKC), Mumbai, Maharashtra 400051, India</div>
+                <div class="address-card-head">
+                  <div class="contact-label" style="margin-bottom:0;">Registered Business Address</div>
+                  <button type="button" class="copy-address-btn" data-copy-address aria-label="Copy business address">
+                    ${COPY_ADDRESS_ICON}<span>Copy Address</span>
+                  </button>
+                </div>
+                <div class="address-lines">${BUSINESS_ADDRESS_LINES_HTML}</div>
               </div>
               <div class="contact-card full">
                 <div class="contact-label">Support Hours &amp; Response Time</div>
@@ -5220,7 +5333,7 @@
           title: 'Privacy Policy',
           html: `
             <div class="policy-updated">Last Updated: December 2026 · Compliant with the Information Technology Act, 2000 (India)</div>
-            <p>ReelBase Digital Entertainment Pvt. Ltd. (“ReelBase”, “we”, “our”) values your privacy. This policy describes how we collect, use, store, and safeguard personal information in compliance with the Information Technology Act, 2000, the SPDI Rules, 2011, and applicable Indian data protection laws.</p>
+            <p><strong>Hotavya Bhatt (Individual Creator / Proprietor)</strong>, operating <strong>ReelBase</strong> (“we”, “our”), values your privacy. This policy describes how we collect, use, store, and safeguard personal information in compliance with the Information Technology Act, 2000, the SPDI Rules, 2011, and applicable Indian data protection laws.</p>
             <h3>1. Information We Collect</h3>
             <ul>
               <li><strong>Account Details:</strong> Name, email address, and profile identifier provided when you sign in via Google Sign-In.</li>
@@ -5238,14 +5351,15 @@
             <h3>4. Data Sharing &amp; Retention</h3>
             <p>We do not sell or rent your personal information to third parties. Data is shared strictly with essential service providers (such as Razorpay for payment processing and Firebase for secure authentication and storage) or when required by Indian law.</p>
             <h3>5. Your Rights &amp; Grievance Contact</h3>
-            <p>You may request access, correction, or deletion of your account data anytime by emailing <a href="mailto:bhotavya@gmail.com" style="color:var(--text-primary);text-decoration:underline;">bhotavya@gmail.com</a>.</p>
+            <p>You may request access, correction, or deletion of your account data anytime by emailing <a href="mailto:bhotavya@gmail.com" data-contact="email" style="color:var(--text-primary);text-decoration:underline;">bhotavya@gmail.com</a> or calling <a href="tel:+916377121998" data-contact="phone" style="color:var(--text-primary);text-decoration:underline;">+91 6377121998</a>.</p>
+            ${POLICY_ADDRESS_BOX_HTML}
           `,
         },
         terms: {
           title: 'Terms & Conditions',
           html: `
             <div class="policy-updated">Last Updated: December 2026 · Governing Law: Republic of India</div>
-            <p>By accessing or subscribing to <strong>ReelBase</strong>, you agree to comply with these Terms &amp; Conditions.</p>
+            <p>By accessing or subscribing to <strong>ReelBase</strong>, operated by <strong>Hotavya Bhatt (Individual Creator / Proprietor)</strong>, you agree to comply with these Terms &amp; Conditions.</p>
             <h3>1. Digital Streaming License</h3>
             <p>ReelBase grants you a limited, non-exclusive, non-transferable, personal license to stream licensed digital video content (web series, short films, and regional entertainment) strictly for private, non-commercial viewing.</p>
             <h3>2. Account Responsibility</h3>
@@ -5263,9 +5377,10 @@
               <li>All charges are billed transparently in Indian Rupees (INR) via Razorpay before activation. Any recurring mandate can be canceled prior to the next billing date.</li>
             </ul>
             <h3>5. Intellectual Property</h3>
-            <p>All video titles, graphics, trademarks, and platform software belong to ReelBase Digital Entertainment Pvt. Ltd. or its respective content licensors. Unauthorized copying, recording, or commercial exhibition is prohibited.</p>
+            <p>All video titles, graphics, trademarks, and platform software belong to Hotavya Bhatt (Individual Creator / Proprietor) or the respective content licensors. Unauthorized copying, recording, or commercial exhibition is prohibited.</p>
             <h3>6. Governing Law &amp; Jurisdiction</h3>
-            <p>These Terms are governed by the laws of India, and any disputes shall be subject to the exclusive jurisdiction of the competent courts in Mumbai, Maharashtra.</p>
+            <p>These Terms are governed by the laws of India, and any disputes shall be subject to the exclusive jurisdiction of the competent courts in Banswara, Rajasthan.</p>
+            ${POLICY_ADDRESS_BOX_HTML}
           `,
         },
         refund: {
@@ -5275,7 +5390,7 @@
             <p>We strive to ensure transparent billing and a smooth streaming experience on ReelBase. Please review our cancellation and refund guidelines below.</p>
             <h3>1. Cancellation Policy</h3>
             <ul>
-              <li>You may cancel your subscription or stop auto-renewal at any time before your next billing date through your Account section or by emailing <a href="mailto:bhotavya@gmail.com" style="color:var(--text-primary);text-decoration:underline;">bhotavya@gmail.com</a>.</li>
+              <li>You may cancel your subscription or stop auto-renewal at any time before your next billing date through your Account section or by emailing <a href="mailto:bhotavya@gmail.com" data-contact="email" style="color:var(--text-primary);text-decoration:underline;">bhotavya@gmail.com</a>.</li>
               <li>Upon cancellation, you will retain access to your active plan until the end of your current paid period (30 days for Monthly Basic, 90 days for Quarterly Value, or 20 days for the Free Trial).</li>
               <li>For the 20-Day Free Trial (₹0), no fee is charged if you do not upgrade before the trial concludes.</li>
             </ul>
@@ -5288,9 +5403,11 @@
             </ul>
             <h3>3. Reporting Window &amp; Timeline</h3>
             <ul>
-              <li>Please report eligible refund requests within <strong>7 calendar days</strong> of the transaction date by contacting <a href="mailto:bhotavya@gmail.com" style="color:var(--text-primary);text-decoration:underline;">bhotavya@gmail.com</a> with your registered email and Razorpay Payment ID.</li>
+              <li>Please report eligible refund requests within <strong>7 calendar days</strong> of the transaction date by contacting <a href="mailto:bhotavya@gmail.com" data-contact="email" style="color:var(--text-primary);text-decoration:underline;">bhotavya@gmail.com</a> or <a href="tel:+916377121998" data-contact="phone" style="color:var(--text-primary);text-decoration:underline;">+91 6377121998</a> with your registered email and Razorpay Payment ID.</li>
               <li>Approved refunds are initiated within <strong>2 business days</strong> and credited back to your original payment method (UPI, card, or bank account) within <strong>5–7 business days</strong> via Razorpay.</li>
             </ul>
+            <h3>4. Billing Support Contact</h3>
+            ${POLICY_ADDRESS_BOX_HTML}
           `,
         },
       };
@@ -5344,6 +5461,44 @@
           openPolicyModal(btn.getAttribute('data-policy'));
         });
       });
+
+      document.addEventListener('click', async (e) => {
+        const copyBtn = e.target.closest('[data-copy-address]');
+        if (!copyBtn) return;
+        let copied = false;
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(BUSINESS_ADDRESS_TEXT);
+            copied = true;
+          }
+        } catch {}
+        if (!copied) {
+          const ta = document.createElement('textarea');
+          ta.value = BUSINESS_ADDRESS_TEXT;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          try {
+            copied = document.execCommand('copy');
+          } catch {}
+          ta.remove();
+        }
+        if (copied) {
+          const labelSpan = copyBtn.querySelector('span');
+          copyBtn.classList.add('copied');
+          if (labelSpan) labelSpan.textContent = 'Copied!';
+          toast('Business address copied');
+          setTimeout(() => {
+            copyBtn.classList.remove('copied');
+            if (labelSpan) labelSpan.textContent = 'Copy Address';
+          }, 1800);
+        } else {
+          toast('Please select and copy the address manually');
+        }
+      });
+
       document.getElementById('closePolicyBtn').addEventListener('click', closePolicyModal);
       policyModal.addEventListener('click', (e) => {
         if (e.target === policyModal) closePolicyModal();
