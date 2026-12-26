@@ -290,7 +290,7 @@
                 <h1 class="page-title">Overview Analytics</h1>
                 <p class="page-sub">Live counts across Firestore collections and viewer search logs.</p>
               </div>
-              <button type="button" class="btn-secondary" id="seedCatalogBtn">Seed Sample Catalog</button>
+              <button type="button" class="btn-danger-ghost" id="cleanDemoBtn" hidden>Remove Demo Movies from DB</button>
             </div>
 
             <div class="kpi-grid" id="kpiGrid"></div>
@@ -782,17 +782,17 @@
       }
       testConnection();
 
-      // Seed data (invoked ONLY on explicit admin click, <= 8 docs)
-      const SEED_MOVIES = [
-        { id: 'monsoon-noir', title: 'Monsoon Noir', description: 'A suspended harbor detective has one storm-soaked night to uncover a coastal shipping cover-up.', releaseYear: 2026, duration: '2h 08m', durationSec: 7680, language: 'Hindi', genre: 'Thriller', posterUrl: '/src/assets/images/hero_monsoon_noir_1798192840580.jpg', gallery: ['/src/assets/images/hero_monsoon_noir_1798192840580.jpg'], videoUrl: '', accessType: 'Premium', featured: true, artKey: 'lighthouse', palette: ['#182436', '#d97706'] },
-        { id: 'salt-horizon', title: 'Salt Horizon', description: 'Stranded forty miles offshore during a squall, a veteran trawler captain fights to bring her vessel home before dawn.', releaseYear: 2026, duration: '1h 56m', durationSec: 6960, language: 'English', genre: 'Action', posterUrl: '/src/assets/images/poster_salt_horizon_1798192842438.jpg', gallery: ['/src/assets/images/poster_salt_horizon_1798192842438.jpg'], videoUrl: '', accessType: 'Premium', featured: true, artKey: 'waves', palette: ['#0f1c2e', '#c97b32'] },
-        { id: 'night-express', title: 'Night Express', description: 'On a winter mountain sleeper, a cartographer finds one carriage missing from the manifest.', releaseYear: 2025, duration: '1h 48m', durationSec: 6480, language: 'Hindi', genre: 'Thriller', posterUrl: '/src/assets/images/poster_night_express_1798192842735.jpg', gallery: ['/src/assets/images/poster_night_express_1798192842735.jpg'], videoUrl: '', accessType: 'Premium', featured: true, artKey: 'tracks', palette: ['#0d1821', '#e09b3d'] },
-        { id: 'paper-kites', title: 'Paper Kites', description: 'Three friends chase a runaway kite across golden-hour rooftops before leaving home.', releaseYear: 2025, duration: '1h 42m', durationSec: 6120, language: 'Regional', genre: 'Kids', posterUrl: '/src/assets/images/poster_paper_kites_1798192842343.jpg', gallery: ['/src/assets/images/poster_paper_kites_1798192842343.jpg'], videoUrl: '', accessType: 'Free', featured: false, artKey: 'dunes', palette: ['#3d251b', '#d97e38'] },
-        { id: 'cold-circuit', title: 'Cold Circuit', description: 'Inside a decommissioned radio observatory, a junior analyst intercepts a broadcast from tomorrow.', releaseYear: 2026, duration: '2h 02m', durationSec: 7320, language: 'English', genre: 'Action', posterUrl: '/src/assets/images/poster_cold_circuit_1798192841348.jpg', gallery: ['/src/assets/images/poster_cold_circuit_1798192841348.jpg'], videoUrl: '', accessType: 'Premium', featured: false, artKey: 'arches', palette: ['#182026', '#7a94a6'] },
-        { id: 'velvet-stage', title: 'The Velvet Stage', description: 'Session musicians reunite for one final unrecorded farewell night inside a historic jazz theater.', releaseYear: 2025, duration: '1h 38m', durationSec: 5880, language: 'English', genre: 'Drama', posterUrl: '/src/assets/images/poster_velvet_stage_1798192844242.jpg', gallery: ['/src/assets/images/poster_velvet_stage_1798192844242.jpg'], videoUrl: '', accessType: 'Free', featured: false, artKey: 'rings', palette: ['#2e1015', '#c89b4b'] },
-        { id: 'nine-rupees', title: 'Nine Rupees Short', description: 'A sharp comedy about three commuters chasing a lost envelope before the evening ferry departs.', releaseYear: 2026, duration: '1h 28m', durationSec: 5280, language: 'Hindi', genre: 'Comedy', posterUrl: '', gallery: [], videoUrl: '', accessType: 'Free', featured: false, artKey: 'tracks', palette: ['#14211e', '#49a078'] },
-        { id: 'little-comet', title: 'Little Comet', description: 'Two siblings build a cardboard observatory on their terrace to catch a rare meteor shower.', releaseYear: 2026, duration: '1h 18m', durationSec: 4680, language: 'English', genre: 'Kids', posterUrl: '', gallery: [], videoUrl: '', accessType: 'Free', featured: false, artKey: 'moon', palette: ['#121d2d', '#529eb0'] },
-      ];
+      // Legacy demo movie IDs — kept solely so Admin can permanently delete them from Firestore if present
+      const LEGACY_DEMO_MOVIE_IDS = new Set([
+        'monsoon-noir',
+        'salt-horizon',
+        'night-express',
+        'paper-kites',
+        'cold-circuit',
+        'velvet-stage',
+        'nine-rupees',
+        'little-comet',
+      ]);
 
       let currentUser = null;
       let unsubs = [];
@@ -845,6 +845,7 @@
 
         unsubs.push(onSnapshot(query(collection(db, 'movies'), limit(50)), (snap) => {
           moviesList = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          syncCleanDemoBtn();
           renderOverview();
           renderCatalogTable();
           renderNotifMovieOptions();
@@ -962,38 +963,29 @@
         }
       });
 
-      // Seed Sample Catalog (explicit admin click only)
-      document.getElementById('seedCatalogBtn').addEventListener('click', async () => {
+      function syncCleanDemoBtn() {
+        const btn = document.getElementById('cleanDemoBtn');
+        if (!btn) return;
+        const count = moviesList.filter((m) => LEGACY_DEMO_MOVIE_IDS.has(m.id)).length;
+        btn.hidden = count === 0;
+        if (count > 0) {
+          btn.textContent = `Remove ${count} Demo ${count === 1 ? 'Movie' : 'Movies'} from DB`;
+        }
+      }
+
+      document.getElementById('cleanDemoBtn').addEventListener('click', async () => {
         if (!currentUser) return;
-        const btn = document.getElementById('seedCatalogBtn');
+        const demoDocs = moviesList.filter((m) => LEGACY_DEMO_MOVIE_IDS.has(m.id));
+        if (!demoDocs.length) return;
+        const btn = document.getElementById('cleanDemoBtn');
         btn.disabled = true;
         try {
           const batch = writeBatch(db);
-          SEED_MOVIES.forEach((m) => {
-            batch.set(doc(db, 'movies', m.id), {
-              title: m.title,
-              description: m.description,
-              releaseYear: m.releaseYear,
-              duration: m.duration,
-              durationSec: m.durationSec,
-              language: m.language,
-              genre: m.genre,
-              posterUrl: m.posterUrl,
-              gallery: m.gallery,
-              videoUrl: m.videoUrl,
-              accessType: m.accessType,
-              featured: m.featured,
-              artKey: m.artKey,
-              palette: m.palette,
-              ownerId: currentUser.uid,
-              createdAt: serverTimestamp(),
-              updatedAt: serverTimestamp(),
-            });
-          });
+          demoDocs.forEach((m) => batch.delete(doc(db, 'movies', m.id)));
           await batch.commit();
-          toast('Seeded 8 sample movies to Firestore');
+          toast(`Removed ${demoDocs.length} demo ${demoDocs.length === 1 ? 'movie' : 'movies'} from Firestore`);
         } catch (err) {
-          handleFirestoreError(err, OperationType.WRITE, 'movies');
+          handleFirestoreError(err, OperationType.DELETE, 'movies');
         } finally {
           btn.disabled = false;
         }
@@ -1243,7 +1235,7 @@
         document.getElementById('catalogCountSub').textContent = `${moviesList.length} movies in Firestore`;
         const tbody = document.getElementById('catalogTableBody');
         if (!list.length) {
-          tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:28px;color:var(--text-secondary);">No movies found. Use Upload Movie or Seed Sample Catalog in Overview.</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:28px;color:var(--text-secondary);">No movies uploaded yet. Use the Upload Movie form above to publish your first release.</td></tr>`;
           return;
         }
 

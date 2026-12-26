@@ -3533,6 +3533,17 @@
         );
       }
 
+      const LEGACY_DEMO_MOVIE_IDS = new Set([
+        'monsoon-noir',
+        'salt-horizon',
+        'night-express',
+        'paper-kites',
+        'cold-circuit',
+        'velvet-stage',
+        'nine-rupees',
+        'little-comet',
+      ]);
+
       // Public read-only listeners (safe before sign-in, bounded with limit)
       onSnapshot(
         query(collection(db, 'movies'), where('accessType', 'in', ['Free', 'Premium']), limit(50)),
@@ -3540,6 +3551,7 @@
           moviesLoaded = true;
           const next = {};
           snap.docs.forEach((d) => {
+            if (LEGACY_DEMO_MOVIE_IDS.has(d.id)) return;
             next[d.id] = { id: d.id, ...d.data() };
           });
           moviesMap = next;
@@ -3814,7 +3826,7 @@
         if (all.length === 0) {
           rowsContainer.hidden = false;
           filteredSection.hidden = true;
-          rowsContainer.innerHTML = '';
+          rowsContainer.innerHTML = `<section class="section-page"><div class="empty-state"><h3 class="empty-title">New original releases coming soon</h3><p class="empty-desc">Our curated library of original web series, short films, and regional cinema is being updated. Check back shortly or explore our plans below.</p></div></section>`;
           return;
         }
 
